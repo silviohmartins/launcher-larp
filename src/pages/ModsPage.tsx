@@ -38,6 +38,10 @@ export function ModsPage({
   };
 
   useEffect(() => {
+    setDraftEnv(config.envOptions);
+  }, [config.envOptions]);
+
+  useEffect(() => {
     load();
   }, [config.larpDir]);
 

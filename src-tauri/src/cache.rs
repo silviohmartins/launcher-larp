@@ -56,8 +56,17 @@ pub fn get_cache_overview(cfg: &LauncherConfig) -> CacheOverview {
         (false, 0)
     };
 
-    // Inspect driver blob folders (`blobs-windows-v1-*` and legacy `blobs`)
+    // Inspect driver blob folders (`blobs-windows-v1-*` and legacy `blobs`) & warm-manifest-v1.bin
     let mut blob_folders = Vec::new();
+    let mut warm_manifest_count = 0usize;
+    let mut warm_manifest_bytes = 0u64;
+    let root_manifest = pipelines_dir.join("warm-manifest-v1.bin");
+    if let Ok(m) = fs::metadata(&root_manifest) {
+        if m.is_file() {
+            warm_manifest_count += 1;
+            warm_manifest_bytes = warm_manifest_bytes.saturating_add(m.len());
+        }
+    }
     if let Ok(rd) = fs::read_dir(&pipelines_dir) {
         for ent in rd.flatten() {
             let p = ent.path();
@@ -68,6 +77,12 @@ pub fn get_cache_overview(cfg: &LauncherConfig) -> CacheOverview {
                 continue;
             };
             if name == "blobs" || name.starts_with("blobs-") {
+                if let Ok(m) = fs::metadata(p.join("warm-manifest-v1.bin")) {
+                    if m.is_file() {
+                        warm_manifest_count += 1;
+                        warm_manifest_bytes = warm_manifest_bytes.saturating_add(m.len());
+                    }
+                }
                 let (size_bytes, file_count) = folder_size_and_count(&p);
                 let modified_at = fs::metadata(&p)
                     .and_then(|m| m.modified())
@@ -101,9 +116,36 @@ pub fn get_cache_overview(cfg: &LauncherConfig) -> CacheOverview {
         dstorage_size_bytes: dstorage_size,
         has_drawn_pipelines,
         drawn_pipelines_count,
+        warm_manifest_count,
+        warm_manifest_bytes,
         blob_folders,
         defender_excluded,
     }
+}
+
+/// Removes only `warm-manifest-v1.bin` files (v1.2.4) without deleting compiled blobs or shaders.
+pub fn clear_warm_manifest(cfg: &LauncherConfig) -> Result<usize> {
+    let pipelines_dir = resolve_pipelines_dir(cfg);
+    let mut removed = 0usize;
+    let root_manifest = pipelines_dir.join("warm-manifest-v1.bin");
+    if root_manifest.is_file() {
+        fs::remove_file(&root_manifest)?;
+        removed += 1;
+    }
+    if let Ok(rd) = fs::read_dir(&pipelines_dir) {
+        for ent in rd.flatten() {
+            let p = ent.path();
+            if !p.is_dir() {
+                continue;
+            }
+            let manifest = p.join("warm-manifest-v1.bin");
+            if manifest.is_file() {
+                fs::remove_file(&manifest)?;
+                removed += 1;
+            }
+        }
+    }
+    Ok(removed)
 }
 
 /// Safely removes one driver blob folder inside `pipelines_dir` (never touches saves).

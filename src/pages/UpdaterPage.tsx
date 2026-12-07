@@ -118,8 +118,8 @@ export function UpdaterPage({
             {(
               [
                 ["auto", "Auto"],
-                ["nvidia", "NVIDIA (main)"],
-                ["amd", "AMD (amd-test)"],
+                ["nvidia", "NVIDIA (Stable)"],
+                ["amd", "AMD (Test)"],
               ] as const
             ).map(([ch, label]) => (
               <button
@@ -194,10 +194,12 @@ export function UpdaterPage({
           const fullAsset = rel.assets.find(
             (a) => a.channel === effectiveChannel && a.kind === "full"
           );
-          const isCurrent =
+          const normVer = (v: string) => v.trim().toLowerCase().replace(/^v/, "");
+          const isCurrent = Boolean(
             build.version &&
-            rel.tagName.toLowerCase().includes(build.version.toLowerCase()) &&
-            build.channel === effectiveChannel;
+              build.channel === effectiveChannel &&
+              normVer(rel.tagName) === normVer(build.version)
+          );
           const impactTone =
             rel.shaderCacheImpact === "NONE"
               ? "ok"

@@ -68,15 +68,24 @@ impl IniDoc {
 
     pub fn set(&mut self, key: &str, value: &str, section: Option<&str>) {
         let rendered = format!("{key} = {value}");
-        if let Some(i) = self
+        if let Some(last_idx) = self
             .lines
             .iter()
             .rposition(|l| Self::parse_entry(l).is_some_and(|(k, _)| k.eq_ignore_ascii_case(key)))
         {
-            self.lines[i] = match Self::inline_comment(&self.lines[i]) {
+            self.lines[last_idx] = match Self::inline_comment(&self.lines[last_idx]) {
                 Some(comment) => format!("{rendered} {comment}"),
                 None => rendered,
             };
+            // Drop any earlier duplicate occurrences so the file stays consistent (#746).
+            let mut idx = 0usize;
+            self.lines.retain(|l| {
+                let keep = idx == last_idx
+                    || !Self::parse_entry(l)
+                        .is_some_and(|(k, _)| k.eq_ignore_ascii_case(key));
+                idx += 1;
+                keep
+            });
             return;
         }
 
@@ -156,6 +165,7 @@ pub fn read_native_settings(title_data_dir: &Path) -> NativeLarpSettings {
     s.frame_generation = get_s("frame_generation", "default");
     s.frame_generator = get_s("frame_generator", "default");
     s.reflex = get_s("reflex", "default");
+    s.antilag2 = get_s("antilag2", "default");
     s.texture_detail = get_s("texture_detail", "default");
     s.nvapi_cvv = get_s("nvapi_cvv", "default");
     s.first_person = get_s("first_person", "default");
@@ -177,6 +187,10 @@ pub fn read_native_settings(title_data_dir: &Path) -> NativeLarpSettings {
     s.menu_controls = get_m("controls", "auto");
     s.menu_prompts = get_m("prompts", "auto");
     s.menu_ds_triggers = get_m("ds_triggers", "auto");
+    s.menu_ds_trigger_strength = get_m("ds_trigger_strength", "strong");
+    s.menu_ds_lightbar = get_m("ds_lightbar", "dynamic");
+    s.menu_ds_haptics = get_m("ds_haptics", "auto");
+    s.menu_haptics_gain = get_m("haptics_gain", "8");
     s.menu_mfg_unlocker = get_m("mfg_unlocker", "0");
     s.menu_fg_backend = get_m("fg_backend", "ngx");
     s.menu_display_mode = get_m("display_mode", "borderless");
@@ -197,7 +211,7 @@ pub fn write_native_settings(title_data_dir: &Path, s: &NativeLarpSettings) -> R
     let settings_path = title_data_dir.join("settings.ini");
     let mut doc = IniDoc::load_or_empty(&settings_path);
 
-    let picture_pairs: [(&str, &str); 20] = [
+    let picture_pairs: [(&str, &str); 21] = [
         ("language", &s.language),
         ("resolution", &s.resolution),
         ("frame_rate", &s.frame_rate),
@@ -210,6 +224,7 @@ pub fn write_native_settings(title_data_dir: &Path, s: &NativeLarpSettings) -> R
         ("frame_generation", &s.frame_generation),
         ("frame_generator", &s.frame_generator),
         ("reflex", &s.reflex),
+        ("antilag2", &s.antilag2),
         ("texture_detail", &s.texture_detail),
         ("nvapi_cvv", &s.nvapi_cvv),
         ("first_person", &s.first_person),
@@ -255,10 +270,14 @@ pub fn write_native_settings(title_data_dir: &Path, s: &NativeLarpSettings) -> R
     // menu_style.ini (F10 start options - key = value with no section header)
     let menu_path = title_data_dir.join("menu_style.ini");
     let mut mdoc = IniDoc::load_or_empty(&menu_path);
-    let menu_pairs: [(&str, &str, &str); 14] = [
+    let menu_pairs: [(&str, &str, &str); 18] = [
         ("controls", &s.menu_controls, "auto"),
         ("prompts", &s.menu_prompts, "auto"),
         ("ds_triggers", &s.menu_ds_triggers, "auto"),
+        ("ds_trigger_strength", &s.menu_ds_trigger_strength, "strong"),
+        ("ds_lightbar", &s.menu_ds_lightbar, "dynamic"),
+        ("ds_haptics", &s.menu_ds_haptics, "auto"),
+        ("haptics_gain", &s.menu_haptics_gain, "8"),
         ("mfg_unlocker", &s.menu_mfg_unlocker, "0"),
         ("fg_backend", &s.menu_fg_backend, "ngx"),
         ("display_mode", &s.menu_display_mode, "windowed"),
@@ -284,7 +303,14 @@ pub fn write_native_settings(title_data_dir: &Path, s: &NativeLarpSettings) -> R
 }
 
 /// Keeps `Larp\options.ini` in sync for users who still run `series-x.cmd` / `series-s.cmd`.
-pub fn sync_options_ini(larp_dir: &Path, frame_rate: &str, stream_budget: Option<u64>) -> Result<()> {
+/// Writes `fsr_fg_version` ONLY for AMD builds because NVIDIA's `launch.ps1` rejects unknown keys.
+pub fn sync_options_ini(
+    larp_dir: &Path,
+    frame_rate: &str,
+    stream_budget: Option<u64>,
+    fsr_fg_version: Option<&str>,
+    is_amd_build: bool,
+) -> Result<()> {
     let path = larp_dir.join("options.ini");
     let mut doc = IniDoc::load_or_empty(&path);
     let fr = match frame_rate {
@@ -297,9 +323,19 @@ pub fn sync_options_ini(larp_dir: &Path, frame_rate: &str, stream_budget: Option
         _ => "default".to_owned(),
     };
     doc.set("stream_budget", &sb, None);
+    if is_amd_build {
+        let fg_ver = fsr_fg_version
+            .map(str::trim)
+            .filter(|v| !v.is_empty())
+            .unwrap_or("default");
+        if doc.get("fsr_fg_version").is_some() || fg_ver != "default" {
+            doc.set("fsr_fg_version", fg_ver, None);
+        }
+    }
     doc.save(&path)
 }
 
+/// Official v1.2.4 Classic PC bindings (mirrors `docs/controls.example.ini`).
 pub fn classic_pc_bindings() -> BTreeMap<String, String> {
     let mut m = BTreeMap::new();
     for (k, v) in [
@@ -309,33 +345,35 @@ pub fn classic_pc_bindings() -> BTreeMap<String, String> {
         ("move_right", "D"),
         ("sprint", "SPACE"),
         ("confirm", "ENTER"),
-        ("jump", "B, MOUSE3"),
-        ("melee", "B, MOUSE3"),
-        ("reload", "R"),
+        ("jump", "B"),
+        ("melee", ""),
+        ("reload", "CTRL"),
         ("cancel", "BACKSPACE"),
         ("enter_vehicle", "F, E"),
-        ("interact", "E"),
+        ("interact", "none"),
         ("weapon_wheel", "TAB"),
-        ("cover", "Q"),
+        ("cover", "Q, MOUSE3"),
         ("crouch", "SHIFT"),
         ("look_behind", "C"),
         ("focus", "CAPSLOCK"),
         ("view", "V, M"),
         ("menu", "ESC"),
         ("pause", "P"),
-        ("map", "M"),
+        ("map", "none"),
+        ("handbrake", "SPACE"),
+        ("right_stick_mouse", "ALT"),
         ("aim_key", "Z"),
         ("shoot_key", "X"),
-        ("dpad_up", "T, UP"),
+        ("dpad_up", "UP, T"),
         ("dpad_down", "DOWN"),
         ("dpad_left", "LEFT"),
         ("dpad_right", "RIGHT"),
-        ("walk", "ALT"),
+        ("walk", "G"),
         ("horn", "G"),
         ("radio_wheel", "Q"),
         ("headlights", "H"),
         ("left_stick_drag", "MOUSE4"),
-        ("right_stick_drag", "MOUSE5"),
+        ("right_stick_drag", "R, MOUSE5"),
         ("flight_throttle_up", "NUMADD"),
         ("flight_throttle_down", "NUMSUBTRACT"),
         ("flight_yaw_left", "Q, NUM7"),
@@ -352,8 +390,24 @@ pub fn classic_pc_bindings() -> BTreeMap<String, String> {
     m
 }
 
-pub fn read_controls_ini(larp_dir: &Path) -> ControlsConfig {
-    let path = larp_dir.join("controls.ini");
+/// Resolves `controls.ini` matching LarpCity v1.2.4 search order (#2090):
+/// `Larp\controls.ini`, `data\<TitleId>\controls.ini`, `Larp\bin\controls.ini`.
+pub fn resolve_controls_ini_path(larp_dir: &Path, title_data_dir: &Path) -> std::path::PathBuf {
+    let candidates = [
+        larp_dir.join("controls.ini"),
+        title_data_dir.join("controls.ini"),
+        larp_dir.join("bin").join("controls.ini"),
+    ];
+    for c in &candidates {
+        if c.is_file() {
+            return c.clone();
+        }
+    }
+    larp_dir.join("controls.ini")
+}
+
+pub fn read_controls_ini(larp_dir: &Path, title_data_dir: &Path) -> ControlsConfig {
+    let path = resolve_controls_ini_path(larp_dir, title_data_dir);
     let mut cfg = ControlsConfig::default();
     cfg.path = path.display().to_string();
     cfg.exists = path.is_file();
@@ -381,6 +435,8 @@ pub fn read_controls_ini(larp_dir: &Path) -> ControlsConfig {
     }
     if let Some(v) = doc.get("keyboard_driving") {
         cfg.keyboard_driving = matches!(v.to_ascii_lowercase().as_str(), "1" | "true" | "on");
+    } else if cfg.profile == "classic" {
+        cfg.keyboard_driving = true;
     }
     if let Some(v) = doc.get("lmb_melee") {
         cfg.lmb_melee = matches!(v.to_ascii_lowercase().as_str(), "1" | "true" | "on");
@@ -404,13 +460,27 @@ pub fn read_controls_ini(larp_dir: &Path) -> ControlsConfig {
     cfg
 }
 
-pub fn write_controls_ini(larp_dir: &Path, cfg: &ControlsConfig) -> Result<()> {
-    let path = larp_dir.join("controls.ini");
+pub fn write_controls_ini(
+    larp_dir: &Path,
+    title_data_dir: &Path,
+    cfg: &ControlsConfig,
+) -> Result<()> {
+    let path = {
+        let candidate = Path::new(cfg.path.trim());
+        if !cfg.path.trim().is_empty()
+            && candidate.is_file()
+            && (candidate.starts_with(larp_dir) || candidate.starts_with(title_data_dir))
+        {
+            candidate.to_path_buf()
+        } else {
+            resolve_controls_ini_path(larp_dir, title_data_dir)
+        }
+    };
     let mut doc = IniDoc::load_or_empty(&path);
 
     if !path.is_file() {
         doc = IniDoc::parse(
-            "; Generated by LARP Launcher (compatible with larp.exe F10 -> Controls)\n",
+            "; Generated by LarpCity Launcher (compatible with larp.exe F10 -> Controls)\n",
         );
     }
 
@@ -437,7 +507,7 @@ pub fn write_controls_ini(larp_dir: &Path, cfg: &ControlsConfig) -> Result<()> {
     doc.save(&path)
 }
 
-/// Exports settings in the official v1.2.0 `larp-settings-export.ini` format
+/// Exports settings in the official LarpCity `larp-settings-export.ini` format
 /// (compatible with F10 -> Import settings!).
 pub fn export_f10_bundle(
     dest_path: &Path,
@@ -445,7 +515,7 @@ pub fn export_f10_bundle(
     controls: &ControlsConfig,
 ) -> Result<()> {
     let mut out = String::from(
-        "; CNF-Larp settings export (LARP Launcher / F10 compatible)\r\n\
+        "; LarpCity settings export (F10 menu / LarpCity Launcher compatible)\r\n\
          ; Machine-specific paths and memory budgets are intentionally omitted.\r\n\r\n\
          [larp-settings]\r\n\
          format = larp-settings\r\n\
@@ -465,6 +535,7 @@ pub fn export_f10_bundle(
         ("frame_generation", &native.frame_generation),
         ("frame_generator", &native.frame_generator),
         ("reflex", &native.reflex),
+        ("antilag2", &native.antilag2),
         ("texture_detail", &native.texture_detail),
         ("nvapi_cvv", &native.nvapi_cvv),
         ("first_person", &native.first_person),
@@ -490,6 +561,10 @@ pub fn export_f10_bundle(
         ("controls", &native.menu_controls),
         ("prompts", &native.menu_prompts),
         ("ds_triggers", &native.menu_ds_triggers),
+        ("ds_trigger_strength", &native.menu_ds_trigger_strength),
+        ("ds_lightbar", &native.menu_ds_lightbar),
+        ("ds_haptics", &native.menu_ds_haptics),
+        ("haptics_gain", &native.menu_haptics_gain),
         ("mfg_unlocker", &native.menu_mfg_unlocker),
         ("fg_backend", &native.menu_fg_backend),
         ("display_mode", &native.menu_display_mode),
@@ -509,6 +584,7 @@ pub fn export_f10_bundle(
     out.push_str("\r\n[controls]\r\n");
     out.push_str(&format!("profile = {}\r\n", controls.profile));
     out.push_str(&format!("sensitivity = {}\r\n", controls.sensitivity));
+    out.push_str(&format!("ads_sensitivity = {}\r\n", controls.ads_sensitivity));
     out.push_str(&format!("invert_y = {}\r\n", if controls.invert_y { "1" } else { "0" }));
     out.push_str(&format!(
         "wheel_invert = {}\r\n",
@@ -519,6 +595,10 @@ pub fn export_f10_bundle(
         "keyboard_driving = {}\r\n",
         if controls.keyboard_driving { "1" } else { "0" }
     ));
+    out.push_str(&format!("lmb_melee = {}\r\n", if controls.lmb_melee { "1" } else { "0" }));
+    out.push_str(&format!("walk_scale = {}\r\n", controls.walk_scale));
+    out.push_str(&format!("stick_drag_range = {}\r\n", controls.stick_drag_range));
+    out.push_str(&format!("flight_mouse = {}\r\n", if controls.flight_mouse { "1" } else { "0" }));
     if controls.profile == "custom" {
         for (k, v) in &controls.bindings {
             if !v.trim().is_empty() {
@@ -547,7 +627,7 @@ pub fn import_f10_bundle(
     let mut version_ok = false;
 
     let mut native = read_native_settings(title_data_dir);
-    let mut controls = read_controls_ini(larp_dir);
+    let mut controls = read_controls_ini(larp_dir, title_data_dir);
     let mut applied = 0usize;
 
     for raw in text.lines() {
@@ -599,6 +679,7 @@ pub fn import_f10_bundle(
                     "frame_generation" => Some(&mut native.frame_generation),
                     "frame_generator" => Some(&mut native.frame_generator),
                     "reflex" => Some(&mut native.reflex),
+                    "antilag2" => Some(&mut native.antilag2),
                     "texture_detail" => Some(&mut native.texture_detail),
                     "nvapi_cvv" => Some(&mut native.nvapi_cvv),
                     "first_person" => Some(&mut native.first_person),
@@ -625,6 +706,10 @@ pub fn import_f10_bundle(
                     "controls" => Some(&mut native.menu_controls),
                     "prompts" => Some(&mut native.menu_prompts),
                     "ds_triggers" => Some(&mut native.menu_ds_triggers),
+                    "ds_trigger_strength" => Some(&mut native.menu_ds_trigger_strength),
+                    "ds_lightbar" => Some(&mut native.menu_ds_lightbar),
+                    "ds_haptics" => Some(&mut native.menu_ds_haptics),
+                    "haptics_gain" => Some(&mut native.menu_haptics_gain),
                     "mfg_unlocker" => Some(&mut native.menu_mfg_unlocker),
                     "fg_backend" => Some(&mut native.menu_fg_backend),
                     "display_mode" => Some(&mut native.menu_display_mode),
@@ -653,6 +738,10 @@ pub fn import_f10_bundle(
                         controls.sensitivity = val;
                         applied += 1;
                     }
+                    "ads_sensitivity" => {
+                        controls.ads_sensitivity = val;
+                        applied += 1;
+                    }
                     "invert_y" => {
                         controls.invert_y = matches!(val.to_ascii_lowercase().as_str(), "1" | "on" | "true");
                         applied += 1;
@@ -667,6 +756,24 @@ pub fn import_f10_bundle(
                     }
                     "keyboard_driving" => {
                         controls.keyboard_driving =
+                            matches!(val.to_ascii_lowercase().as_str(), "1" | "on" | "true");
+                        applied += 1;
+                    }
+                    "lmb_melee" => {
+                        controls.lmb_melee =
+                            matches!(val.to_ascii_lowercase().as_str(), "1" | "on" | "true");
+                        applied += 1;
+                    }
+                    "walk_scale" => {
+                        controls.walk_scale = val;
+                        applied += 1;
+                    }
+                    "stick_drag_range" => {
+                        controls.stick_drag_range = val;
+                        applied += 1;
+                    }
+                    "flight_mouse" => {
+                        controls.flight_mouse =
                             matches!(val.to_ascii_lowercase().as_str(), "1" | "on" | "true");
                         applied += 1;
                     }
@@ -686,7 +793,7 @@ pub fn import_f10_bundle(
     }
 
     write_native_settings(title_data_dir, &native)?;
-    write_controls_ini(larp_dir, &controls)?;
+    write_controls_ini(larp_dir, title_data_dir, &controls)?;
     controls.exists = true;
     Ok((native, controls, applied))
 }
@@ -704,6 +811,13 @@ mod tests {
         assert_eq!(doc.get("upscaler").as_deref(), Some("dlss"));
         assert_eq!(doc.get("reflex").as_deref(), Some("boost"));
         assert!(doc.lines.iter().any(|l| l.contains("; keep me")));
+
+        // Duplicate keys collapse on set so only the latest remains (#746).
+        let mut dup = IniDoc::parse("sensitivity = 0.5\nsensitivity = 1.5\n");
+        assert_eq!(dup.get("sensitivity").as_deref(), Some("1.5"));
+        dup.set("sensitivity", "2.0", None);
+        assert_eq!(dup.lines.iter().filter(|l| l.contains("sensitivity")).count(), 1);
+        assert_eq!(dup.get("sensitivity").as_deref(), Some("2.0"));
     }
 
     #[test]
@@ -714,24 +828,67 @@ mod tests {
         let export_file = dir.join("larp-settings-export.ini");
 
         let mut native = NativeLarpSettings::default();
+        native.language = "it".into();
         native.resolution = "2560x1440".into();
         native.upscaler = "dlss".into();
+        native.antilag2 = "on".into();
         native.menu_panel_corner = "top-right".into();
+        native.menu_ds_trigger_strength = "medium".into();
+        native.menu_ds_lightbar = "blue".into();
+        native.menu_haptics_gain = "10".into();
         let mut ctrl = ControlsConfig::default();
         ctrl.profile = "custom".into();
         ctrl.keyboard_driving = true;
+        ctrl.bindings.insert("move_up".into(), "W, NUM8".into());
         ctrl.bindings.insert("melee".into(), "MOUSE4".into());
 
         export_f10_bundle(&export_file, &native, &ctrl).unwrap();
+        let exported = fs::read_to_string(&export_file).unwrap();
+        assert!(exported.starts_with("; LarpCity settings export"));
+
         let (imported_n, imported_c, count) = import_f10_bundle(&export_file, &dir, &dir).unwrap();
         assert!(count > 10);
+        assert_eq!(imported_n.language, "it");
         assert_eq!(imported_n.resolution, "2560x1440");
         assert_eq!(imported_n.upscaler, "dlss");
+        assert_eq!(imported_n.antilag2, "on");
         assert_eq!(imported_n.menu_panel_corner, "top-right");
+        assert_eq!(imported_n.menu_ds_trigger_strength, "medium");
+        assert_eq!(imported_n.menu_ds_lightbar, "blue");
+        assert_eq!(imported_n.menu_haptics_gain, "10");
         assert!(imported_c.keyboard_driving);
+        assert_eq!(imported_c.bindings.get("move_up").map(String::as_str), Some("W, NUM8"));
         assert_eq!(imported_c.bindings.get("melee").map(String::as_str), Some("MOUSE4"));
 
         let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn controls_ini_fallback_in_title_data_dir_and_options_ini_amd_guard() {
+        let root = std::env::temp_dir().join(format!("larp-v124-ini-test-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        let larp_dir = root.join("Larp");
+        let title_dir = larp_dir.join("data").join("7952987A");
+        fs::create_dir_all(&title_dir).unwrap();
+        fs::write(title_dir.join("controls.ini"), "move_up = W, UP\nkeyboard_driving = 1\n").unwrap();
+
+        let ctrl = read_controls_ini(&larp_dir, &title_dir);
+        assert!(ctrl.exists);
+        assert_eq!(ctrl.bindings.get("move_up").map(String::as_str), Some("W, UP"));
+        assert!(ctrl.keyboard_driving);
+
+        // NVIDIA build must NOT get fsr_fg_version in options.ini (launch.ps1 throws on unknown keys).
+        sync_options_ini(&larp_dir, "60", Some(2500), Some("3.1"), false).unwrap();
+        let nv_opt = fs::read_to_string(larp_dir.join("options.ini")).unwrap();
+        assert!(!nv_opt.contains("fsr_fg_version"));
+
+        // AMD build DOES sync fsr_fg_version into options.ini.
+        sync_options_ini(&larp_dir, "120", Some(2500), Some("3.1"), true).unwrap();
+        let amd_opt = fs::read_to_string(larp_dir.join("options.ini")).unwrap();
+        assert!(amd_opt.contains("frame_rate = 60"));
+        assert!(amd_opt.contains("fsr_fg_version = 3.1"));
+
+        let _ = fs::remove_dir_all(&root);
     }
 }
 

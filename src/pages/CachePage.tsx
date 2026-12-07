@@ -11,7 +11,7 @@ import {
 import { useI18n } from "../i18n";
 import { api, formatBytes } from "../lib/tauri";
 import type { CacheOverview, LauncherConfig, ProcessStatus } from "../lib/types";
-import { PathField, SectionCard, StatusPill } from "../components/Field";
+import { PathField, SectionCard, SelectField, StatusPill } from "../components/Field";
 
 export function CachePage({
   config,
@@ -43,8 +43,31 @@ export function CachePage({
   };
 
   useEffect(() => {
+    setCustomPipelinesDir(config.pipelineCacheDir);
+  }, [config.pipelineCacheDir]);
+
+  useEffect(() => {
     load();
   }, [config.larpDir, config.pipelineCacheDir]);
+
+  const handleClearWarmManifest = async () => {
+    if (processStatus.running) {
+      onNotify("error", "Feche o jogo antes de resetar o warm-manifest.");
+      return;
+    }
+    try {
+      const removed = await api.clearWarmManifest();
+      await load();
+      onNotify(
+        "ok",
+        removed > 0
+          ? `${removed} warm-manifest-v1.bin removido(s) — blobs e shaders mantidos intactos.`
+          : "Nenhum warm-manifest-v1.bin encontrado."
+      );
+    } catch (e) {
+      onNotify("error", String(e));
+    }
+  };
 
   const handleDeleteBlob = async (folderName: string) => {
     try {
@@ -228,6 +251,49 @@ export function CachePage({
           </div>
         </SectionCard>
       </div>
+
+      {/* Warm Manifest (v1.2.4) */}
+      <SectionCard
+        title="Warm Manifest de Pipelines (v1.2.4)"
+        subtitle="warm-manifest-v1.bin acelera o boot pulando pipelines já em disco. Se suspeitar de engasgos após updates, resete apenas este arquivo sem apagar os ~6 GB de blobs."
+      >
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+          <div className="flex flex-1 flex-wrap items-end gap-3">
+            <div className="min-w-[240px] flex-1">
+              <SelectField
+                label="Modo do Warm Manifest"
+                badge="LARP_WARM_MANIFEST"
+                value={config.envOptions.warmManifest}
+                onChange={(v) =>
+                  onUpdateConfig({
+                    ...config,
+                    envOptions: { ...config.envOptions, warmManifest: v },
+                  })
+                }
+                options={[
+                  { value: "on", label: "Ativado (padrão — boot mais rápido)" },
+                  { value: "verify", label: "Verificar integridade (verify)" },
+                  { value: "0", label: "Desativado (0)" },
+                ]}
+              />
+            </div>
+            <div className="rounded-lg border border-white/[0.06] bg-[#0F141E] px-3 py-2 font-mono text-xs text-[#CFD6E3]">
+              {data && data.warmManifestCount > 0
+                ? `${data.warmManifestCount} arquivo(s) · ${formatBytes(data.warmManifestBytes)}`
+                : "Ainda não gerado"}
+            </div>
+          </div>
+          <button
+            type="button"
+            disabled={processStatus.running || !data || data.warmManifestCount === 0}
+            onClick={handleClearWarmManifest}
+            className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#F4B942]/35 bg-[#F4B942]/10 px-3.5 text-xs font-semibold text-[#F4B942] hover:bg-[#F4B942]/20 disabled:opacity-40"
+          >
+            <Trash2 className="h-3.5 w-3.5" />
+            Resetar Warm Manifest
+          </button>
+        </div>
+      </SectionCard>
 
       {/* Per-driver blob folders */}
       <SectionCard

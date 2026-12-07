@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Save, Gamepad2, Keyboard, Sparkles, X } from "lucide-react";
+import { Save, Gamepad2, Keyboard, Sparkles, Plus, X } from "lucide-react";
 import { useI18n } from "../i18n";
 import { api } from "../lib/tauri";
 import type { ControlsConfig, LauncherConfig, NativeLarpSettings } from "../lib/types";
@@ -9,12 +9,12 @@ const BINDING_GROUPS: { title: string; keys: [string, string][] }[] = [
   {
     title: "Movimento & Ações Principais",
     keys: [
-      ["move_up", "Frente (W)"],
-      ["move_down", "Trás (S)"],
+      ["move_up", "Frente / Acelerar* (W)"],
+      ["move_down", "Trás / Frear* (S)"],
       ["move_left", "Esquerda (A)"],
       ["move_right", "Direita (D)"],
       ["sprint", "Correr / Sprint"],
-      ["jump", "Pular / Freio de Mão"],
+      ["jump", "Pular / Melee (X)"],
       ["crouch", "Agachar / Stealth"],
       ["walk", "Andar devagar (segurar)"],
       ["enter_vehicle", "Entrar / Sair de Veículo"],
@@ -30,8 +30,8 @@ const BINDING_GROUPS: { title: string; keys: [string, string][] }[] = [
     keys: [
       ["shoot_key", "Atirar / Acelerar (RT)"],
       ["aim_key", "Mirar / Frear (LT)"],
-      ["reload", "Recarregar"],
-      ["melee", "Corpo-a-corpo (Melee)"],
+      ["reload", "Recarregar / Voltar (B)"],
+      ["melee", "Corpo-a-corpo Extra (Melee)"],
       ["weapon_wheel", "Roda de Armas"],
       ["confirm", "Confirmar"],
       ["cancel", "Cancelar / Voltar"],
@@ -47,6 +47,8 @@ const BINDING_GROUPS: { title: string; keys: [string, string][] }[] = [
   {
     title: "Veículos, Puzzle Drag & Voo (Build 1.0.2.1)",
     keys: [
+      ["handbrake", "Freio de Mão no Veículo"],
+      ["right_stick_mouse", "Modificador Analógico Dir."],
       ["horn", "Buzina (ao volante)"],
       ["radio_wheel", "Rádio / Menu Veículo"],
       ["headlights", "Faróis"],
@@ -127,36 +129,45 @@ export function ControlsPage({
   const [draftCfg, setDraftCfg] = useState(config);
   const [draftNative, setDraftNative] = useState(native);
   const [draftCtrl, setDraftCtrl] = useState(controls);
-  const [capturingKey, setCapturingKey] = useState<string | null>(null);
+  const [capturing, setCapturing] = useState<{ key: string; append: boolean } | null>(null);
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
-    if (!capturingKey) return;
+    if (!capturing) return;
+    const applyMapped = (mapped: string) => {
+      setDraftCtrl((p) => {
+        const current = (p.bindings[capturing.key] ?? "").trim();
+        let nextVal = mapped;
+        if (capturing.append && current && current.toLowerCase() !== "none") {
+          const parts = current
+            .split(",")
+            .map((s) => s.trim())
+            .filter(Boolean);
+          if (!parts.some((x) => x.toUpperCase() === mapped.toUpperCase())) {
+            parts.push(mapped);
+          }
+          nextVal = parts.join(", ");
+        }
+        return {
+          ...p,
+          profile: "custom",
+          bindings: { ...p.bindings, [capturing.key]: nextVal },
+        };
+      });
+    };
     const onKey = (e: KeyboardEvent) => {
       e.preventDefault();
       e.stopPropagation();
       const mapped = keyEventToLarpName(e);
-      if (mapped) {
-        setDraftCtrl((p) => ({
-          ...p,
-          profile: "custom",
-          bindings: { ...p.bindings, [capturingKey]: mapped },
-        }));
-      }
-      setCapturingKey(null);
+      if (mapped) applyMapped(mapped);
+      setCapturing(null);
     };
     const onMouse = (e: MouseEvent) => {
       e.preventDefault();
       e.stopPropagation();
       const mapped = mouseButtonToLarpName(e.button);
-      if (mapped) {
-        setDraftCtrl((p) => ({
-          ...p,
-          profile: "custom",
-          bindings: { ...p.bindings, [capturingKey]: mapped },
-        }));
-      }
-      setCapturingKey(null);
+      if (mapped) applyMapped(mapped);
+      setCapturing(null);
     };
     const onContext = (e: MouseEvent) => e.preventDefault();
 
@@ -168,13 +179,14 @@ export function ControlsPage({
       window.removeEventListener("mousedown", onMouse, true);
       window.removeEventListener("contextmenu", onContext, true);
     };
-  }, [capturingKey]);
+  }, [capturing]);
 
   const loadPreset = async (preset: "modern" | "classic") => {
     const p = await api.getControlsPreset(preset);
     setDraftCtrl((cur) => ({
       ...cur,
       profile: p.profile,
+      keyboardDriving: p.keyboardDriving,
       bindings: p.bindings,
     }));
     onNotify("info", `Perfil ${preset === "classic" ? "Classic PC" : "Modern PC"} aplicado — salve para gravar controls.ini.`);
@@ -295,6 +307,7 @@ export function ControlsPage({
             <ToggleRow
               label="Dirigir com Teclado (W/S)"
               badge="keyboard_driving"
+              hint="Ligado: W/S aceleram e freiam veículos. Desligado (padrão): LMB acelera e RMB freia."
               checked={draftCtrl.keyboardDriving}
               onChange={(v) => setDraftCtrl((p) => ({ ...p, keyboardDriving: v }))}
             />
@@ -352,29 +365,56 @@ export function ControlsPage({
                 ]}
               />
               <SelectField
+                label="Intensidade dos Gatilhos (Ao Vivo F10)"
+                badge="menu_style.ini"
+                value={draftNative.menuDsTriggerStrength}
+                onChange={(v) => setDraftNative((p) => ({ ...p, menuDsTriggerStrength: v }))}
+                options={[
+                  { value: "strong", label: "Forte (padrão)" },
+                  { value: "medium", label: "Médio" },
+                  { value: "weak", label: "Fraco" },
+                  { value: "off", label: "Desligado" },
+                ]}
+              />
+              <SelectField
                 label="Hápticos USB (PadHaptics)"
-                badge="LARP_DS_HAPTICS"
-                value={draftCfg.envOptions.dsHaptics}
-                onChange={(v) =>
-                  setDraftCfg((p) => ({ ...p, envOptions: { ...p.envOptions, dsHaptics: v } }))
-                }
+                badge="menu_style.ini"
+                value={draftNative.menuDsHaptics}
+                onChange={(v) => setDraftNative((p) => ({ ...p, menuDsHaptics: v }))}
                 options={[
                   { value: "auto", label: "Automático (USB)" },
                   { value: "1", label: "Ativado (1)" },
                   { value: "0", label: "Desativado (0)" },
                 ]}
               />
-              <TextField
+              <SelectField
                 label="Ganho dos Hápticos (dB)"
-                badge="LARP_HAPTICS_GAIN_DB"
-                value={draftCfg.envOptions.hapticsGainDb}
-                placeholder="8.0"
+                badge="menu_style.ini"
+                value={draftNative.menuHapticsGain}
+                onChange={(v) => setDraftNative((p) => ({ ...p, menuHapticsGain: v }))}
+                options={[
+                  { value: "0", label: "0 dB" },
+                  { value: "4", label: "+4 dB" },
+                  { value: "6", label: "+6 dB" },
+                  { value: "8", label: "+8 dB (padrão)" },
+                  { value: "10", label: "+10 dB" },
+                  { value: "12", label: "+12 dB" },
+                  { value: "14", label: "+14 dB" },
+                ]}
+              />
+              <SelectField
+                label="Touchpad Capacitivo (PS5 / DS4)"
+                badge="LARP_DS_TOUCHPAD"
+                value={draftCfg.envOptions.dsTouchpad}
                 onChange={(v) =>
-                  setDraftCfg((p) => ({
-                    ...p,
-                    envOptions: { ...p.envOptions, hapticsGainDb: v },
-                  }))
+                  setDraftCfg((p) => ({ ...p, envOptions: { ...p.envOptions, dsTouchpad: v } }))
                 }
+                options={[
+                  { value: "auto", label: "Completo (mapa pan/pinch + swipes D-pad)" },
+                  { value: "map", label: "Apenas Mapa (pan/pinch)" },
+                  { value: "split", label: "Split (clique direito = Menu)" },
+                  { value: "0", label: "Desativado (0)" },
+                ]}
               />
               <SelectField
                 label="Fallback de Gatilho"
@@ -391,36 +431,47 @@ export function ControlsPage({
                   { value: "wall", label: "Parede Rígida (wall)" },
                 ]}
               />
+              <div className="space-y-1.5">
+                <span className="flex items-center justify-between text-xs font-medium text-[#C5CEDF]">
+                  <span>Barra de Luz (Ao Vivo F10)</span>
+                  <span className="rounded bg-white/[0.06] px-1.5 py-0.5 font-mono text-[10px] text-[#8B95A8]">
+                    menu_style.ini
+                  </span>
+                </span>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {(["dynamic", "off", "blue", "red", "amber", "magenta", "white"] as const).map(
+                    (preset) => (
+                      <button
+                        key={preset}
+                        type="button"
+                        onClick={() => {
+                          setDraftNative((p) => ({ ...p, menuDsLightbar: preset }));
+                          setDraftCfg((p) => ({
+                            ...p,
+                            envOptions: { ...p.envOptions, dsLightbar: "" },
+                          }));
+                        }}
+                        className={`rounded-md border px-2 py-1.5 font-mono text-[10.5px] ${
+                          !draftCfg.envOptions.dsLightbar && draftNative.menuDsLightbar === preset
+                            ? "border-[#F06449] bg-[#F06449]/20 text-white"
+                            : "border-white/10 bg-[#0F141E] text-[#8B95A8] hover:text-white"
+                        }`}
+                      >
+                        {preset === "dynamic" ? "dyn" : preset}
+                      </button>
+                    )
+                  )}
+                </div>
+              </div>
               <TextField
-                label="Cor da Barra de Luz (Lightbar)"
+                label="Cor Hex Customizada (Opcional)"
                 badge="LARP_DS_LIGHTBAR"
-                placeholder="vazio = dinâmico | off | red | #FF0080"
+                placeholder="vazio = usa F10 | ex: #FF0080"
                 value={draftCfg.envOptions.dsLightbar}
                 onChange={(v) =>
                   setDraftCfg((p) => ({ ...p, envOptions: { ...p.envOptions, dsLightbar: v } }))
                 }
               />
-              <div className="flex items-end gap-1.5 pb-0.5">
-                {["", "off", "red", "amber", "magenta", "white"].map((preset) => (
-                  <button
-                    key={preset || "dyn"}
-                    type="button"
-                    onClick={() =>
-                      setDraftCfg((p) => ({
-                        ...p,
-                        envOptions: { ...p.envOptions, dsLightbar: preset },
-                      }))
-                    }
-                    className={`rounded-md border px-2 py-1.5 font-mono text-[10.5px] ${
-                      draftCfg.envOptions.dsLightbar === preset
-                        ? "border-[#F06449] bg-[#F06449]/20 text-white"
-                        : "border-white/10 bg-[#0F141E] text-[#8B95A8] hover:text-white"
-                    }`}
-                  >
-                    {preset || "dyn"}
-                  </button>
-                ))}
-              </div>
             </div>
           </SectionCard>
 
@@ -447,7 +498,7 @@ export function ControlsPage({
       {/* Visual controls.ini keybind editor */}
       <SectionCard
         title={t("controls.bindingsSection")}
-        subtitle={`Arquivo: ${draftCtrl.path || "Larp\\controls.ini"} · Perfil atual: ${draftCtrl.profile.toUpperCase()}`}
+        subtitle={`Arquivo: ${draftCtrl.path || "Larp\\controls.ini"} · Perfil atual: ${draftCtrl.profile.toUpperCase()} · * W/S só dirigem veículos com 'Dirigir com Teclado' ligado; use '+' para adicionar teclas alternativas (ex.: W, NUM8).`}
         action={
           <div className="flex flex-wrap gap-2">
             <button
@@ -469,15 +520,16 @@ export function ControlsPage({
           </div>
         }
       >
-        {capturingKey && (
+        {capturing && (
           <div className="mb-4 flex items-center justify-between rounded-xl border border-[#F06449]/50 bg-[#F06449]/15 px-4 py-3 text-xs font-semibold text-white">
             <span className="flex items-center gap-2">
               <Gamepad2 className="h-4 w-4 animate-pulse text-[#F06449]" />
-              {t("controls.capturePrompt")} ({capturingKey})
+              {t("controls.capturePrompt")} ({capturing.key}
+              {capturing.append ? " + alternativa" : ""})
             </span>
             <button
               type="button"
-              onClick={() => setCapturingKey(null)}
+              onClick={() => setCapturing(null)}
               className="rounded px-2 py-0.5 text-[#FFD3CA] hover:bg-white/10"
             >
               <X className="h-4 w-4" />
@@ -494,7 +546,7 @@ export function ControlsPage({
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
                 {group.keys.map(([key, label]) => {
                   const val = draftCtrl.bindings[key] ?? "";
-                  const active = capturingKey === key;
+                  const active = capturing?.key === key;
                   return (
                     <div
                       key={key}
@@ -506,7 +558,7 @@ export function ControlsPage({
                       <div className="flex items-center gap-1">
                         <button
                           type="button"
-                          onClick={() => setCapturingKey(key)}
+                          onClick={() => setCapturing({ key, append: false })}
                           className={`min-w-[82px] rounded-md border px-2.5 py-1 font-mono text-[11px] font-semibold transition ${
                             active
                               ? "border-[#F06449] bg-[#F06449]/25 text-white"
@@ -517,6 +569,16 @@ export function ControlsPage({
                         >
                           {active ? "..." : val || "Livre"}
                         </button>
+                        {val && val.toLowerCase() !== "none" && (
+                          <button
+                            type="button"
+                            onClick={() => setCapturing({ key, append: true })}
+                            title="Adicionar tecla alternativa (separada por vírgula)"
+                            className="rounded p-1 text-[#636E82] hover:text-[#2EC4B6]"
+                          >
+                            <Plus className="h-3 w-3" />
+                          </button>
+                        )}
                         {val && (
                           <button
                             type="button"

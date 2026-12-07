@@ -91,6 +91,7 @@ export function DiagnosticsPage({
         disablePipelineBlobs: false,
         stacksAtKill: false,
         disableWatchdog: false,
+        allowNoRt: false,
         leaveOutHashes: "",
         unimplementedZero: false,
       },
@@ -354,6 +355,13 @@ export function DiagnosticsPage({
               checked={config.bisectOptions.disableWatchdog}
               onChange={(v) => setBisect("disableWatchdog", v)}
             />
+            <ToggleRow
+              label="Permitir GPU sem DXR (Teste)"
+              badge="LARP_ALLOW_NO_RT=1"
+              hint="Ignora o exit 78 em GPUs DXR tier 0.0 (espera-se travamento em cenas 3D)."
+              checked={config.bisectOptions.allowNoRt}
+              onChange={(v) => setBisect("allowNoRt", v)}
+            />
           </div>
 
           <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -379,7 +387,8 @@ export function DiagnosticsPage({
 
           {(config.bisectOptions.disableAgility ||
             config.bisectOptions.disableShaderReplace ||
-            config.bisectOptions.d3d12Debug) && (
+            config.bisectOptions.d3d12Debug ||
+            config.bisectOptions.allowNoRt) && (
             <div className="mt-3 flex items-center gap-2 rounded-lg border border-[#F4B942]/30 bg-[#F4B942]/10 px-3 py-2 text-xs text-[#F4B942]">
               <ShieldAlert className="h-4 w-4 shrink-0" />
               Modo bisect ativo — lembre de restaurar após concluir o diagnóstico.

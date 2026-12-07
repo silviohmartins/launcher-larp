@@ -84,10 +84,14 @@ fn save_native_settings(
     let cfg = state.config.lock().unwrap().clone();
     write_native_settings(&resolve_title_data_dir(&cfg), &settings).map_err(err_str)?;
     if !cfg.larp_dir.trim().is_empty() {
+        let larp_dir = Path::new(cfg.larp_dir.trim());
+        let is_amd_build = read_build_info(larp_dir).channel == "amd";
         let _ = sync_options_ini(
-            Path::new(cfg.larp_dir.trim()),
+            larp_dir,
             &settings.frame_rate,
             cfg.env_options.stream_budget_mb,
+            Some(&cfg.amd_options.fsr_fg_version),
+            is_amd_build,
         );
     }
     Ok(())
@@ -96,15 +100,16 @@ fn save_native_settings(
 #[tauri::command]
 fn get_controls(state: State<'_, AppState>) -> ControlsConfig {
     let cfg = state.config.lock().unwrap().clone();
-    read_controls_ini(Path::new(cfg.larp_dir.trim()))
+    read_controls_ini(Path::new(cfg.larp_dir.trim()), &resolve_title_data_dir(&cfg))
 }
 
 #[tauri::command]
 fn save_controls(state: State<'_, AppState>, controls: ControlsConfig) -> Result<ControlsConfig, String> {
     let cfg = state.config.lock().unwrap().clone();
     let larp_dir = Path::new(cfg.larp_dir.trim());
-    write_controls_ini(larp_dir, &controls).map_err(err_str)?;
-    Ok(read_controls_ini(larp_dir))
+    let title_dir = resolve_title_data_dir(&cfg);
+    write_controls_ini(larp_dir, &title_dir, &controls).map_err(err_str)?;
+    Ok(read_controls_ini(larp_dir, &title_dir))
 }
 
 #[tauri::command]
@@ -112,9 +117,11 @@ fn get_controls_preset(preset: String) -> ControlsConfig {
     let mut cfg = ControlsConfig::default();
     if preset.eq_ignore_ascii_case("classic") {
         cfg.profile = "classic".into();
+        cfg.keyboard_driving = true;
         cfg.bindings = classic_pc_bindings();
     } else {
         cfg.profile = "modern".into();
+        cfg.keyboard_driving = false;
     }
     cfg
 }
@@ -122,8 +129,9 @@ fn get_controls_preset(preset: String) -> ControlsConfig {
 #[tauri::command]
 fn export_settings_file(state: State<'_, AppState>, dest_path: String) -> Result<(), String> {
     let cfg = state.config.lock().unwrap().clone();
-    let native = read_native_settings(&resolve_title_data_dir(&cfg));
-    let controls = read_controls_ini(Path::new(cfg.larp_dir.trim()));
+    let title_dir = resolve_title_data_dir(&cfg);
+    let native = read_native_settings(&title_dir);
+    let controls = read_controls_ini(Path::new(cfg.larp_dir.trim()), &title_dir);
     export_f10_bundle(Path::new(&dest_path), &native, &controls).map_err(err_str)
 }
 
@@ -300,6 +308,14 @@ async fn clear_cache_data(state: State<'_, AppState>, include_shaders: bool) -> 
 }
 
 #[tauri::command]
+async fn clear_warm_manifest(state: State<'_, AppState>) -> Result<usize, String> {
+    let cfg = state.config.lock().unwrap().clone();
+    tokio::task::spawn_blocking(move || cache::clear_warm_manifest(&cfg).map_err(err_str))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
 async fn set_defender_exclusion(state: State<'_, AppState>, add: bool) -> Result<(), String> {
     let cfg = state.config.lock().unwrap().clone();
     tokio::task::spawn_blocking(move || cache::toggle_defender_exclusion(&cfg, add).map_err(err_str))
@@ -379,6 +395,7 @@ pub fn run() {
             get_cache_info,
             remove_blob_folder,
             clear_cache_data,
+            clear_warm_manifest,
             set_defender_exclusion,
             check_releases,
             install_release,

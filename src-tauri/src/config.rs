@@ -221,3 +221,50 @@ pub fn read_build_info(larp_dir: &Path) -> BuildInfo {
 
     info
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parses_v124_nvidia_and_amd_build_txt() {
+        let root = std::env::temp_dir().join(format!("larp-buildtxt-test-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        let nv = root.join("nv");
+        let amd = root.join("amd");
+        fs::create_dir_all(nv.join("bin")).unwrap();
+        fs::create_dir_all(amd.join("bin")).unwrap();
+        fs::write(nv.join("bin").join("larp.exe"), b"stub").unwrap();
+        fs::write(amd.join("bin").join("larp.exe"), b"stub").unwrap();
+
+        fs::write(
+            nv.join("BUILD.txt"),
+            "LarpCity v1.2.4 - Windows NVIDIA (UPDATE)\n\
+             Official LarpCity builds come only from https://github.com/larpcity/larp/releases\n\
+             Branch: release/v1.2.4 (built from test/next-merge)\n\
+             Commit: 00af3db58c7dd218888584cac1f94c7232286f49\n\
+             Shader Cache Impact: FULL vs v1.2.3\n\
+             larp.exe SHA-256: 81C91BD9CB52651537B29D1D1E05B83B15B553514357D7AD21EEED4DB2C8F897\n",
+        )
+        .unwrap();
+        let nv_info = read_build_info(&nv);
+        assert_eq!(nv_info.version, "v1.2.4");
+        assert_eq!(nv_info.channel, "nvidia");
+        assert_eq!(nv_info.branch, "release/v1.2.4 (built from test/next-merge)");
+        assert_eq!(nv_info.shader_cache_impact, "FULL vs v1.2.3");
+
+        fs::write(
+            amd.join("BUILD.txt"),
+            "LarpCity v1.2.4-amd - Windows AMD [Test] (UPDATE)\n\
+             Branch: release/amd-v1.2.4 (built from next-amd)\n\
+             Commit: 15c6efcd5f4e744d5ab141621c1b271f61fc87eb\n\
+             Shader Cache Impact: FULL vs v1.2.3-amd.2\n",
+        )
+        .unwrap();
+        let amd_info = read_build_info(&amd);
+        assert_eq!(amd_info.version, "v1.2.4-amd");
+        assert_eq!(amd_info.channel, "amd");
+
+        let _ = fs::remove_dir_all(&root);
+    }
+}

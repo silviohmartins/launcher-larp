@@ -34,13 +34,19 @@ export interface EnvOptions {
   hapticsGainDb: string;
   dsLightbar: string;
   dsTriggerRumble: string;
+  dsTouchpad: string;
   sdlSwitchProNintendoLayout: boolean;
   preloadThreads: string;
   pipelineHoldPriority: string;
   keepDrawnPipelines: boolean;
+  keepWorldLoad: boolean;
+  quadPrewarm: boolean;
+  warmManifest: string;
   pipelineWaitMs: number | null;
   keptMipsMb: number | null;
   descriptorStripes: string;
+  inlineSmallCopies: boolean;
+  nvidiaShadowReplace: string;
   audioLock: boolean;
   textureAtCache: boolean;
   copyMemo: boolean;
@@ -58,6 +64,8 @@ export interface EnvOptions {
 
 export interface AmdOptions {
   antilag2: boolean;
+  fsrFgVersion: string;
+  cores: string;
   noLiveQuads: string;
   heapFirstLane: string;
   compilerGuard: boolean;
@@ -81,6 +89,7 @@ export interface BisectOptions {
   disablePipelineBlobs: boolean;
   stacksAtKill: boolean;
   disableWatchdog: boolean;
+  allowNoRt: boolean;
   leaveOutHashes: string;
   unimplementedZero: boolean;
 }
@@ -119,6 +128,7 @@ export interface NativeLarpSettings {
   frameGeneration: string;
   frameGenerator: string;
   reflex: string;
+  antilag2: string;
   textureDetail: string;
   nvapiCvv: string;
   firstPerson: string;
@@ -136,6 +146,10 @@ export interface NativeLarpSettings {
   menuControls: string;
   menuPrompts: string;
   menuDsTriggers: string;
+  menuDsTriggerStrength: string;
+  menuDsLightbar: string;
+  menuDsHaptics: string;
+  menuHapticsGain: string;
   menuMfgUnlocker: string;
   menuFgBackend: string;
   menuDisplayMode: string;
@@ -315,6 +329,8 @@ export interface CacheOverview {
   dstorageSizeBytes: number;
   hasDrawnPipelines: boolean;
   drawnPipelinesCount: number;
+  warmManifestCount: number;
+  warmManifestBytes: number;
   blobFolders: DriverBlobFolder[];
   defenderExcluded: boolean | null;
 }

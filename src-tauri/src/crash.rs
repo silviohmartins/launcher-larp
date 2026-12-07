@@ -136,11 +136,41 @@ pub fn diagnose_exit(
                     crash_excerpt,
                 });
             }
+            if off_lc == "+0x2279daa" {
+                return Some(CrashDiagnosis {
+                    exit_code,
+                    hex_code,
+                    offset,
+                    severity: "warn".into(),
+                    title_key: "crash.streaming_deadlock".into(),
+                    cause: "Verificação de deadlock de streaming do próprio jogo (+0x2279daa — issue conhecido #1523 na v1.2.4).".into(),
+                    fixes: vec![
+                        "Reduza stream_budget (ex.: 2500–3000 MB) ou use o perfil Series S para aliviar pressão de VRAM/streaming.".into(),
+                        "Garanta que o jogo e o cache estejam em SSD e com pagefile gerenciado pelo sistema.".into(),
+                    ],
+                    suggested_action: Some("open_settings".into()),
+                    crash_excerpt,
+                });
+            }
         }
     }
 
     // 2. Match known Windows/DXGI exit codes
     match exit_code {
+        78 => Some(CrashDiagnosis {
+            exit_code,
+            hex_code,
+            offset,
+            severity: "error".into(),
+            title_key: "crash.unsupported_gpu".into(),
+            cause: "GPU sem suporte a DirectX Raytracing (DXR tier 0.0 — ex.: GTX 10/16, RX 5000/RDNA 1 ou iGPU antiga).".into(),
+            fixes: vec![
+                "Em notebooks ou CPUs com vídeo integrado, defina Larp\\bin\\larp.exe como Alto Desempenho (GPU dedicada RTX/Radeon) nas Configurações de Gráficos do Windows.".into(),
+                "Placas sem DXR não são suportadas; para apenas testar o boot sem RT, há o switch LARP_ALLOW_NO_RT=1 na aba Diagnóstico (pode travar em cenas 3D).".into(),
+            ],
+            suggested_action: Some("open_graphics_settings".into()),
+            crash_excerpt: crash_excerpt.or(play_tail),
+        }),
         -2005270523 => Some(CrashDiagnosis {
             exit_code,
             hex_code,
@@ -306,6 +336,18 @@ mod tests {
         let dev_rem = diagnose_exit(-2005270523, &dir, &play_log).unwrap();
         assert_eq!(dev_rem.title_key, "crash.device_removed");
         assert_eq!(dev_rem.hex_code, "0x887A0005");
+
+        let no_dxr = diagnose_exit(78, &dir, &play_log).unwrap();
+        assert_eq!(no_dxr.title_key, "crash.unsupported_gpu");
+        assert_eq!(no_dxr.hex_code, "0x0000004E");
+
+        fs::write(
+            &crashes,
+            "larp: unhandled exception 0x80000003 at larp-image-b99f876b74d4a77f.dll+0x2279daa\n",
+        )
+        .unwrap();
+        let deadlock = diagnose_exit(-2147483645, &dir, &play_log).unwrap();
+        assert_eq!(deadlock.title_key, "crash.streaming_deadlock");
 
         assert!(diagnose_exit(0, &dir, &play_log).is_none());
         let _ = fs::remove_dir_all(&dir);

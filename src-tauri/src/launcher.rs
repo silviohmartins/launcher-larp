@@ -13,11 +13,13 @@ use tauri::{AppHandle, Emitter};
 use std::os::windows::process::CommandExt;
 
 use crate::config::{
-    resolve_cache_dir, resolve_data_dir, resolve_title_data_dir, save_config,
+    read_build_info, resolve_cache_dir, resolve_data_dir, resolve_title_data_dir, save_config,
 };
 use crate::crash::diagnose_exit;
 use crate::hardware::CREATE_NO_WINDOW;
-use crate::ini::{read_native_settings, sync_options_ini, write_native_settings};
+use crate::ini::{
+    read_native_settings, resolve_controls_ini_path, sync_options_ini, write_native_settings,
+};
 use crate::models::{CrashDiagnosis, LauncherConfig, LogLineEvent, ProcessStatus};
 
 const MAX_LOG_BUFFER: usize = 600;
@@ -183,7 +185,14 @@ pub fn launch_larp(app: &AppHandle, state: &AppState, preload_only: bool) -> Res
         native.pipeline_cache_dir = cfg.pipeline_cache_dir.trim().to_owned();
     }
     let _ = write_native_settings(&title_data_dir, &native);
-    let _ = sync_options_ini(&larp_dir, &native.frame_rate, cfg.env_options.stream_budget_mb);
+    let is_amd_build = read_build_info(&larp_dir).channel == "amd";
+    let _ = sync_options_ini(
+        &larp_dir,
+        &native.frame_rate,
+        cfg.env_options.stream_budget_mb,
+        Some(&cfg.amd_options.fsr_fg_version),
+        is_amd_build,
+    );
 
     // Build clean command (strip any stale inherited LARP_* variables just like launch.ps1)
     let mut cmd = Command::new(&larp_exe);
@@ -215,7 +224,7 @@ pub fn launch_larp(app: &AppHandle, state: &AppState, preload_only: bool) -> Res
     } else if shader_replace.is_dir() {
         cmd.env("LARP_SHADER_REPLACE", &shader_replace);
     }
-    let controls_ini = larp_dir.join("controls.ini");
+    let controls_ini = resolve_controls_ini_path(&larp_dir, &title_data_dir);
     if controls_ini.is_file() {
         cmd.env("LARP_CONTROLS_INI", &controls_ini);
     }
@@ -289,17 +298,17 @@ pub fn launch_larp(app: &AppHandle, state: &AppState, preload_only: bool) -> Res
     if env.map_wheel_invert {
         cmd.env("LARP_MAP_WHEEL_INVERT", "1");
     }
-    if env.ds_haptics == "0" || env.ds_haptics == "1" {
-        cmd.env("LARP_DS_HAPTICS", &env.ds_haptics);
-    }
-    if !env.haptics_gain_db.trim().is_empty() && env.haptics_gain_db.trim() != "8.0" {
-        cmd.env("LARP_HAPTICS_GAIN_DB", env.haptics_gain_db.trim());
-    }
-    if !env.ds_lightbar.trim().is_empty() {
-        cmd.env("LARP_DS_LIGHTBAR", env.ds_lightbar.trim());
+    // DualSense named lightbar, haptics, gain, and trigger strength are kept in menu_style.ini
+    // so F10 stays live-editable. Only custom #RRGGBB hex lightbar overrides use LARP_DS_LIGHTBAR.
+    let lightbar_hex = env.ds_lightbar.trim();
+    if lightbar_hex.starts_with('#') && lightbar_hex.len() == 7 {
+        cmd.env("LARP_DS_LIGHTBAR", lightbar_hex);
     }
     if env.ds_trigger_rumble == "wall" {
         cmd.env("LARP_DS_TRIGGER_RUMBLE", "wall");
+    }
+    if matches!(env.ds_touchpad.as_str(), "0" | "map" | "split") {
+        cmd.env("LARP_DS_TOUCHPAD", &env.ds_touchpad);
     }
     if env.sdl_switch_pro_nintendo_layout {
         cmd.env("SDL_GAMECONTROLLERCONFIG", SWITCH_PRO_SDL_MAPPING);
@@ -315,6 +324,15 @@ pub fn launch_larp(app: &AppHandle, state: &AppState, preload_only: bool) -> Res
     if !env.keep_drawn_pipelines {
         cmd.env("LARP_KEEP_DRAWN_PIPELINES", "0");
     }
+    if env.keep_world_load {
+        cmd.env("LARP_KEEP_WORLD_LOAD", "1");
+    }
+    if env.quad_prewarm {
+        cmd.env("LARP_QUAD_PREWARM", "1");
+    }
+    if matches!(env.warm_manifest.as_str(), "0" | "verify") {
+        cmd.env("LARP_WARM_MANIFEST", &env.warm_manifest);
+    }
     if let Some(ms) = env.pipeline_wait_ms.filter(|&v| v > 0) {
         cmd.env("LARP_PIPELINE_WAIT_MS", ms.to_string());
     }
@@ -323,6 +341,12 @@ pub fn launch_larp(app: &AppHandle, state: &AppState, preload_only: bool) -> Res
     }
     if env.descriptor_stripes == "1" || env.descriptor_stripes == "2" {
         cmd.env("LARP_DESCRIPTOR_STRIPES", &env.descriptor_stripes);
+    }
+    if env.inline_small_copies {
+        cmd.env("LARP_INLINE_SMALL_COPIES", "1");
+    }
+    if matches!(env.nvidia_shadow_replace.as_str(), "o3" | "od" | "0") {
+        cmd.env("LARP_NVIDIA_SHADOW_REPLACE", &env.nvidia_shadow_replace);
     }
     if env.audio_lock {
         cmd.env("LARP_AUDIO_LOCK", "1");
@@ -362,14 +386,21 @@ pub fn launch_larp(app: &AppHandle, state: &AppState, preload_only: bool) -> Res
     if !env.log_filter.trim().is_empty() {
         cmd.env("LARP_LOG", env.log_filter.trim());
     }
-    if env.no_advisor {
-        cmd.env("LARP_NO_ADVISOR", "1");
-    }
+    // Advisor toggle lives in menu_style.ini (`advisor = 0`) so F10 stays unlocked.
 
     // AMD-specific options
     let amd = &cfg.amd_options;
-    if amd.antilag2 {
+    // Anti-Lag 2 is live-editable via settings.ini (`antilag2`) in v1.2.4-amd; only fall back
+    // to LARP_ANTILAG2=1 if an older config had the legacy boolean without a settings.ini value.
+    if amd.antilag2 && native.antilag2 == "default" {
         cmd.env("LARP_ANTILAG2", "1");
+    }
+    let fg_ver = amd.fsr_fg_version.trim();
+    if !fg_ver.is_empty() && !fg_ver.eq_ignore_ascii_case("default") {
+        cmd.env("LARP_FSR_FG_VERSION", fg_ver);
+    }
+    if matches!(amd.cores.as_str(), "ccd" | "title" | "free") {
+        cmd.env("LARP_CORES", &amd.cores);
     }
     if amd.no_live_quads != "auto" && !amd.no_live_quads.trim().is_empty() {
         cmd.env("LARP_NO_LIVE_QUADS", amd.no_live_quads.trim());
@@ -430,6 +461,9 @@ pub fn launch_larp(app: &AppHandle, state: &AppState, preload_only: bool) -> Res
     }
     if b.disable_watchdog {
         cmd.env("LARP_TITLE_WATCHDOG", "0");
+    }
+    if b.allow_no_rt {
+        cmd.env("LARP_ALLOW_NO_RT", "1");
     }
     if !b.leave_out_hashes.trim().is_empty() {
         cmd.env("LARP_LEAVE_OUT", b.leave_out_hashes.trim());
@@ -657,8 +691,8 @@ pub fn run_zip_logs(cfg: &LauncherConfig) -> Result<String> {
     if !out.status.success() {
         anyhow::bail!("zip-logs falhou: {text}");
     }
-    // Extract path to `larp-logs-*.zip`
-    let re = Regex::new(r"([A-Za-z]:\\[^\r\n]+larp-logs-\d+\.zip)").ok();
+    // Extract path to `larp-logs-<timestamp>[-<suffix>].zip`
+    let re = Regex::new(r"([A-Za-z]:\\[^\r\n]+larp-logs-\d+(?:-\d+)?\.zip)").ok();
     if let Some(path) = re
         .and_then(|r| r.captures(&text))
         .map(|c| c[1].trim().to_owned())

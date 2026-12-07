@@ -13,9 +13,10 @@ use zip::ZipArchive;
 use crate::config::read_build_info;
 use crate::models::{BuildInfo, LauncherConfig, ReleaseAssetInfo, ReleaseInfo, UpdateProgressEvent};
 
-const GITHUB_RELEASES_URL: &str = "https://api.github.com/repos/larpcity/larp/releases?per_page=12";
-const GITHUB_LEGACY_RELEASES_URL: &str = "https://api.github.com/repos/gamingwithhomie/larp/releases?per_page=12";
-const CODEBERG_RELEASES_URL: &str = "https://codeberg.org/api/v1/repos/larpcity/larp/releases?limit=12";
+const GITHUB_RELEASES_URL: &str = "https://api.github.com/repos/larpcity/larp/releases?per_page=15";
+const GITHUB_LEGACY_RELEASES_URL: &str = "https://api.github.com/repos/gamingwithhomie/larp/releases?per_page=15";
+const CODEBERG_RELEASES_URL: &str = "https://codeberg.org/api/v1/repos/gamingwithhomie/larp/releases?limit=15";
+const CODEBERG_ORG_RELEASES_URL: &str = "https://codeberg.org/api/v1/repos/larpcity/larp/releases?limit=15";
 
 #[derive(Deserialize)]
 struct ApiAsset {
@@ -23,6 +24,9 @@ struct ApiAsset {
     browser_download_url: String,
     #[serde(default)]
     size: u64,
+    /// GitHub Releases native digest field (e.g. `"sha256:5476a555..."`, used in LarpCity v1.2.4+).
+    #[serde(default)]
+    digest: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -79,6 +83,20 @@ fn parse_cache_impact(body: &str) -> String {
     "UNKNOWN".into()
 }
 
+fn parse_asset_digest(digest: Option<&str>) -> Option<String> {
+    let raw = digest?.trim();
+    let hex = raw
+        .strip_prefix("sha256:")
+        .or_else(|| raw.strip_prefix("SHA256:"))
+        .unwrap_or(raw)
+        .trim();
+    if hex.len() == 64 && hex.bytes().all(|b| b.is_ascii_hexdigit()) {
+        Some(hex.to_ascii_uppercase())
+    } else {
+        None
+    }
+}
+
 fn parse_sha256_table(body: &str) -> HashMap<String, String> {
     let mut map = HashMap::new();
     // Matches table rows like: | `larp-v1.2.0-windows-UPDATE.zip` | 16.65 MB | `CF42...` |
@@ -125,7 +143,8 @@ fn convert_releases(raw: Vec<ApiRelease>, source: &str) -> Vec<ReleaseInfo> {
                 .filter(|a| a.name.to_ascii_lowercase().ends_with(".zip"))
                 .map(|a| {
                     let (kind, channel) = classify_asset(&a.name);
-                    let sha256 = sha_map.get(&a.name.to_ascii_lowercase()).cloned();
+                    let sha256 = parse_asset_digest(a.digest.as_deref())
+                        .or_else(|| sha_map.get(&a.name.to_ascii_lowercase()).cloned());
                     ReleaseAssetInfo {
                         name: a.name,
                         download_url: a.browser_download_url,
@@ -169,16 +188,16 @@ pub async fn fetch_releases() -> Result<Vec<ReleaseInfo>> {
         }
     }
 
-    let resp = client
-        .get(CODEBERG_RELEASES_URL)
-        .send()
-        .await
-        .context("falha ao consultar GitHub e mirror Codeberg")?;
-    if !resp.status().is_success() {
-        anyhow::bail!("API de releases retornou status {}", resp.status());
+    for url in [CODEBERG_RELEASES_URL, CODEBERG_ORG_RELEASES_URL] {
+        if let Ok(resp) = client.get(url).send().await {
+            if resp.status().is_success() {
+                if let Ok(raw) = resp.json::<Vec<ApiRelease>>().await {
+                    return Ok(convert_releases(raw, "codeberg"));
+                }
+            }
+        }
     }
-    let raw = resp.json::<Vec<ApiRelease>>().await?;
-    Ok(convert_releases(raw, "codeberg"))
+    anyhow::bail!("falha ao consultar GitHub e mirror Codeberg")
 }
 
 /// Downloads an UPDATE or FULL release ZIP, verifies SHA-256 (when published),
@@ -266,12 +285,17 @@ pub async fn download_and_apply_release(
     let _ = fs::remove_file(&tmp_path);
 
     let build = read_build_info(&larp_dir);
+    let sha_note = if asset.sha256.is_some() {
+        "SHA-256 verificado"
+    } else {
+        "sem SHA-256 publicado na release"
+    };
     emit(
         "done",
         100.0,
         downloaded,
         total,
-        &format!("Atualizado para {} (SHA-256 verificado).", build.version),
+        &format!("Atualizado para {} ({sha_note}).", build.version),
     );
     Ok(build)
 }
@@ -428,6 +452,26 @@ mod tests {
         // v1.2.3 no-rebuild note when updating from v1.2.2
         let v123_body = "> **NVIDIA on Windows.** Updating from `v1.2.2` keeps your shader cache and pipelines: **no rebuild, no long first start.**";
         assert_eq!(parse_cache_impact(v123_body), "NONE");
+
+        // v1.2.4 / v1.2.4-amd bulleted FULL cache note + GitHub native asset digest
+        let v124_body = "## LarpCity `v1.2.4`: 47 community fixes and additions (Windows NVIDIA)\n\n> - **Shader cache impact: FULL.** The first start after updating rebuilds the whole shader cache once.";
+        assert_eq!(parse_cache_impact(v124_body), "FULL");
+        assert_eq!(
+            parse_asset_digest(Some(
+                "sha256:5476a555838c7bf5b4c64cec488a2ce587dc8289485619cf8f6cfadcce96bf65"
+            ))
+            .as_deref(),
+            Some("5476A555838C7BF5B4C64CEC488A2CE587DC8289485619CF8F6CFADCCE96BF65")
+        );
+        assert_eq!(parse_asset_digest(Some("sha256:short")), None);
+        assert_eq!(
+            classify_asset("larp-v1.2.4-amd-windows-amd-UPDATE.zip"),
+            ("update".into(), "amd".into())
+        );
+        assert_eq!(
+            classify_asset("larp-v1.2.4-linux-linux-UPDATE.zip"),
+            ("update".into(), "linux".into())
+        );
     }
 
     #[test]

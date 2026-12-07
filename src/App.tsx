@@ -72,6 +72,7 @@ export function App() {
   const [updateProgress, setUpdateProgress] = useState<UpdateProgressEvent | null>(null);
 
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
+  const [syncRevision, setSyncRevision] = useState(0);
   const toastIdRef = useRef(1);
   const wasRunningRef = useRef(false);
 
@@ -104,6 +105,7 @@ export function App() {
     const [ns, ctrl] = await Promise.all([api.getNativeSettings(), api.getControls()]);
     setNativeSettings(ns);
     setControls(ctrl);
+    setSyncRevision((n) => n + 1);
   }, []);
 
   // Initial bootstrap
@@ -362,10 +364,24 @@ export function App() {
     setLogs(lines.map((line) => ({ line, level: "info", timestamp: "" })));
   };
 
-  const hasUpdate =
-    releases.length > 0 &&
-    Boolean(build.version) &&
-    !releases[0].tagName.toLowerCase().includes(build.version.toLowerCase());
+  const effectiveChannel: "nvidia" | "amd" =
+    config?.updateChannel === "amd"
+      ? "amd"
+      : config?.updateChannel === "nvidia"
+      ? "nvidia"
+      : hardware?.primaryGpu?.vendor === "amd"
+      ? "amd"
+      : "nvidia";
+  const latestChannelRelease = releases.find((r) =>
+    r.assets.some((a) => a.channel === effectiveChannel)
+  );
+  const normVersion = (v: string) => v.trim().toLowerCase().replace(/^v/, "");
+  const hasUpdate = Boolean(
+    latestChannelRelease &&
+      build.version &&
+      (build.channel !== effectiveChannel ||
+        normVersion(latestChannelRelease.tagName) !== normVersion(build.version))
+  );
   const healthErrors = health?.items.filter((i) => i.status === "error").length ?? 0;
 
   if (!config || !nativeSettings || !controls) {
@@ -413,7 +429,7 @@ export function App() {
 
             {page === "settings" && (
               <SettingsPage
-                key={`${config.larpDir}-${nativeSettings.resolution}-${nativeSettings.frameRate}-${nativeSettings.menuDisplayMode}`}
+                key={`${config.larpDir}-${syncRevision}`}
                 config={config}
                 native={nativeSettings}
                 onSaveAll={handleSaveSettingsAll}
@@ -424,7 +440,7 @@ export function App() {
 
             {page === "controls" && (
               <ControlsPage
-                key={`${config.larpDir}-${controls.profile}-${controls.exists}`}
+                key={`${config.larpDir}-${syncRevision}`}
                 config={config}
                 native={nativeSettings}
                 controls={controls}

@@ -111,7 +111,7 @@ export const ptBR: Record<string, string> = {
   "cache.customDir": "Pasta customizada de Pipeline Cache (outro SSD)",
 
   "updater.title": "Atualizações (GitHub · Codeberg)",
-  "updater.subtitle": "Baixa pacotes UPDATE ou FULL oficiais de gamingwithhomie/larp com verificação SHA-256 e preservação total de data\\, cache\\, controls.ini e mods\\.",
+  "updater.subtitle": "Baixa pacotes UPDATE ou FULL oficiais de LarpCity (larpcity/larp) com verificação SHA-256 e preservação total de data\\, cache\\, controls.ini e mods\\.",
   "updater.checkNow": "Verificar Releases",
   "updater.installUpdate": "Atualizar (UPDATE.zip)",
   "updater.installFull": "Reinstalar Completo (FULL.zip)",

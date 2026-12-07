@@ -101,19 +101,25 @@ pub struct EnvOptions {
     #[serde(deserialize_with = "deserialize_map_mouse")]
     pub map_mouse: String,          // "on" | "wheel" | "0" (v1.2.3, #1580)
     pub map_wheel_invert: bool,     // LARP_MAP_WHEEL_INVERT=1
-    pub ds_haptics: String,         // "auto" | "1" | "0"
-    pub haptics_gain_db: String,    // default "8.0"
-    pub ds_lightbar: String,        // "" (dynamic) | "off" | "red" | "amber" | "magenta" | "white" | "#RRGGBB"
+    pub ds_haptics: String,         // legacy config.json compat (now menu_style.ini)
+    pub haptics_gain_db: String,    // legacy config.json compat (now menu_style.ini)
+    pub ds_lightbar: String,        // optional custom "#RRGGBB" hex override (named presets live in menu_style.ini)
     pub ds_trigger_rumble: String,  // "dynamic" | "wall"
+    pub ds_touchpad: String,        // "auto" | "map" | "split" | "0" (LARP_DS_TOUCHPAD)
     pub sdl_switch_pro_nintendo_layout: bool,
 
     // Performance & Memory
     pub preload_threads: String,        // "auto" | "low" | "medium" | "high" | "max" | "1".."32"
     pub pipeline_hold_priority: String, // "below" | "normal"
     pub keep_drawn_pipelines: bool,     // default true; false => LARP_KEEP_DRAWN_PIPELINES=0
+    pub keep_world_load: bool,          // LARP_KEEP_WORLD_LOAD=1 (v1.2.4)
+    pub quad_prewarm: bool,             // LARP_QUAD_PREWARM=1 (v1.2.4)
+    pub warm_manifest: String,          // "on" | "verify" | "0" (LARP_WARM_MANIFEST, v1.2.4)
     pub pipeline_wait_ms: Option<u32>,  // e.g. 8
     pub kept_mips_mb: Option<u32>,      // e.g. 512
     pub descriptor_stripes: String,     // "0" | "1" | "2" (v1.2.3, #1064)
+    pub inline_small_copies: bool,      // LARP_INLINE_SMALL_COPIES=1 (v1.2.4 UMA/APU opt-in)
+    pub nvidia_shadow_replace: String,  // "auto" | "o3" | "od" | "0" (LARP_NVIDIA_SHADOW_REPLACE)
     pub audio_lock: bool,               // LARP_AUDIO_LOCK=1
     pub texture_at_cache: bool,         // LARP_TEXTURE_AT_CACHE=1 (v1.2.0)
     pub copy_memo: bool,                // LARP_COPY_MEMO=1 (v1.2.0)
@@ -161,13 +167,19 @@ impl Default for EnvOptions {
             haptics_gain_db: "8.0".to_owned(),
             ds_lightbar: String::new(),
             ds_trigger_rumble: "dynamic".to_owned(),
+            ds_touchpad: "auto".to_owned(),
             sdl_switch_pro_nintendo_layout: false,
             preload_threads: "auto".to_owned(),
             pipeline_hold_priority: "below".to_owned(),
             keep_drawn_pipelines: true,
+            keep_world_load: false,
+            quad_prewarm: false,
+            warm_manifest: "on".to_owned(),
             pipeline_wait_ms: None,
             kept_mips_mb: None,
             descriptor_stripes: "0".to_owned(),
+            inline_small_copies: false,
+            nvidia_shadow_replace: "auto".to_owned(),
             audio_lock: false,
             texture_at_cache: false,
             copy_memo: false,
@@ -185,11 +197,13 @@ impl Default for EnvOptions {
     }
 }
 
-/// AMD Radeon (`amd-test` branch) options.
+/// AMD Radeon (`v1.2.4-amd` / `release/amd-v1.2.4`) options.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct AmdOptions {
-    pub antilag2: bool,            // LARP_ANTILAG2=1
+    pub antilag2: bool,            // legacy env override (v1.2.4-amd exposes antilag2 in settings.ini)
+    pub fsr_fg_version: String,    // "" / "default" | "3.1" | "4.0" | "3.1.6" (LARP_FSR_FG_VERSION + options.ini)
+    pub cores: String,             // "fast" | "ccd" | "title" | "free" (LARP_CORES)
     pub no_live_quads: String,     // "auto" | "all" | "0" | custom hashes
     pub heap_first_lane: String,   // "auto" | "1" | "0"
     pub compiler_guard: bool,      // default true; false => LARP_COMPILER_GUARD=0
@@ -208,6 +222,8 @@ impl Default for AmdOptions {
     fn default() -> Self {
         Self {
             antilag2: false,
+            fsr_fg_version: String::new(),
+            cores: "fast".to_owned(),
             no_live_quads: "auto".to_owned(),
             heap_first_lane: "auto".to_owned(),
             compiler_guard: true,
@@ -236,6 +252,7 @@ pub struct BisectOptions {
     pub disable_pipeline_blobs: bool, // LARP_PIPELINE_BLOBS=0
     pub stacks_at_kill: bool,    // LARP_STACKS_AT_KILL=1
     pub disable_watchdog: bool,  // LARP_TITLE_WATCHDOG=0
+    pub allow_no_rt: bool,       // LARP_ALLOW_NO_RT=1 (v1.2.4, bypasses exit 78 on DXR tier 0.0)
     pub leave_out_hashes: String,// LARP_LEAVE_OUT
     pub unimplemented_zero: bool,// --unimplemented zero
 }
@@ -251,6 +268,7 @@ impl Default for BisectOptions {
             disable_pipeline_blobs: false,
             stacks_at_kill: false,
             disable_watchdog: false,
+            allow_no_rt: false,
             leave_out_hashes: String::new(),
             unimplemented_zero: false,
         }
@@ -275,6 +293,7 @@ pub struct NativeLarpSettings {
     pub frame_generation: String,
     pub frame_generator: String,
     pub reflex: String,
+    pub antilag2: String,          // "default" | "off" | "on" (v1.2.4-amd live F10 setting)
     pub texture_detail: String,
     pub nvapi_cvv: String,
     pub first_person: String,
@@ -294,11 +313,15 @@ pub struct NativeLarpSettings {
     pub pipeline_cache_dir: String,
     pub keep_graphics_pipelines: String,
 
-    // menu_style.ini (F10 start options)
-    pub menu_controls: String,     // "auto" | "mnk" | "pad"
-    pub menu_prompts: String,      // "auto" | "xbox" | "playstation" | "keys"
-    pub menu_ds_triggers: String,  // "auto" | "1" | "0"
-    pub menu_mfg_unlocker: String, // "0" | "1"
+    // menu_style.ini (F10 start & live DualSense options)
+    pub menu_controls: String,            // "auto" | "mnk" | "pad"
+    pub menu_prompts: String,             // "auto" | "xbox" | "playstation" | "keys"
+    pub menu_ds_triggers: String,         // "auto" | "1" | "0"
+    pub menu_ds_trigger_strength: String, // "strong" | "medium" | "weak" | "off"
+    pub menu_ds_lightbar: String,         // "dynamic" | "off" | "blue" | "red" | "amber" | "magenta" | "white"
+    pub menu_ds_haptics: String,          // "auto" | "1" | "0"
+    pub menu_haptics_gain: String,        // "0" | "4" | "6" | "8" | "10" | "12" | "14"
+    pub menu_mfg_unlocker: String,        // "0" | "1"
     pub menu_fg_backend: String,   // "ngx" | "streamline"
     pub menu_display_mode: String, // "windowed" | "borderless"
     pub menu_stretch: String,      // "0" | "1"
@@ -326,6 +349,7 @@ impl Default for NativeLarpSettings {
             frame_generation: "default".to_owned(),
             frame_generator: "default".to_owned(),
             reflex: "default".to_owned(),
+            antilag2: "default".to_owned(),
             texture_detail: "default".to_owned(),
             nvapi_cvv: "default".to_owned(),
             first_person: "default".to_owned(),
@@ -343,6 +367,10 @@ impl Default for NativeLarpSettings {
             menu_controls: "auto".to_owned(),
             menu_prompts: "auto".to_owned(),
             menu_ds_triggers: "auto".to_owned(),
+            menu_ds_trigger_strength: "strong".to_owned(),
+            menu_ds_lightbar: "dynamic".to_owned(),
+            menu_ds_haptics: "auto".to_owned(),
+            menu_haptics_gain: "8".to_owned(),
             menu_mfg_unlocker: "0".to_owned(),
             menu_fg_backend: "ngx".to_owned(),
             menu_display_mode: "borderless".to_owned(),
@@ -403,6 +431,8 @@ impl Default for ControlsConfig {
             ("menu", "ESC"),
             ("pause", "P"),
             ("map", "M"),
+            ("handbrake", "SPACE"),
+            ("right_stick_mouse", "ALT"),
             ("aim_key", "Z"),
             ("shoot_key", "X"),
             ("dpad_up", "UP"),
@@ -626,6 +656,8 @@ pub struct CacheOverview {
     pub dstorage_size_bytes: u64,
     pub has_drawn_pipelines: bool,
     pub drawn_pipelines_count: usize,
+    pub warm_manifest_count: usize,
+    pub warm_manifest_bytes: u64,
     pub blob_folders: Vec<DriverBlobFolder>,
     pub defender_excluded: Option<bool>,
 }

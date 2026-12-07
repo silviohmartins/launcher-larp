@@ -62,6 +62,7 @@ export const api = {
   removeBlobFolder: (folderName: string) => invoke<void>("remove_blob_folder", { folderName }),
   clearCacheData: (includeShaders: boolean) =>
     invoke<void>("clear_cache_data", { includeShaders }),
+  clearWarmManifest: () => invoke<number>("clear_warm_manifest"),
   setDefenderExclusion: (add: boolean) => invoke<void>("set_defender_exclusion", { add }),
 
   checkReleases: () => invoke<ReleaseInfo[]>("check_releases"),

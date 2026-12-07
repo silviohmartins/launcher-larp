@@ -270,6 +270,8 @@ export function SettingsPage({
                   { value: "30", label: "30 FPS" },
                   { value: "40", label: "40 FPS" },
                   { value: "60", label: "60 FPS" },
+                  { value: "120", label: "120 FPS (build AMD)" },
+                  { value: "240", label: "240 FPS (build AMD)" },
                 ]}
               />
               <SelectField
@@ -596,6 +598,21 @@ export function SettingsPage({
                     { value: "ultra", label: "ultra" },
                   ]}
                 />
+                <div className="col-span-2">
+                  <SelectField
+                    label="Shader de Sombras NVIDIA (RTX 50 Blackwell)"
+                    badge="LARP_NVIDIA_SHADOW_REPLACE"
+                    hint="Auto usa -O3 (Turing–Ada) e -Od em Blackwell 616–620 para evitar OOM no ptxas."
+                    value={draftCfg.envOptions.nvidiaShadowReplace}
+                    onChange={(v) => setE("nvidiaShadowReplace", v)}
+                    options={[
+                      { value: "auto", label: "Automático (recomendado)" },
+                      { value: "o3", label: "Forçar -O3 (o3)" },
+                      { value: "od", label: "Forçar -Od (od — evita OOM ptxas)" },
+                      { value: "0", label: "Desligar substituição (0)" },
+                    ]}
+                  />
+                </div>
               </div>
             </SectionCard>
           </div>
@@ -746,6 +763,27 @@ export function SettingsPage({
                 onChange={(v) => setE("keepDrawnPipelines", v)}
               />
               <ToggleRow
+                label="Manter PSOs do Carregamento do Mundo (v1.2.4)"
+                badge="LARP_KEEP_WORLD_LOAD=1"
+                hint="Opt-in: retém até 256 PSOs criados ao entrar no mundo (pausa se commit < 4 GiB)."
+                checked={draftCfg.envOptions.keepWorldLoad}
+                onChange={(v) => setE("keepWorldLoad", v)}
+              />
+              <ToggleRow
+                label="Pré-aquecer Variantes Quad Mask (v1.2.4)"
+                badge="LARP_QUAD_PREWARM=1"
+                hint="Opt-in: pré-compila variantes de fade-in (usa mais RAM; evita fade-in pop)."
+                checked={draftCfg.envOptions.quadPrewarm}
+                onChange={(v) => setE("quadPrewarm", v)}
+              />
+              <ToggleRow
+                label="Cópias Pequenas Inline em UMA / APUs (v1.2.4)"
+                badge="LARP_INLINE_SMALL_COPIES=1"
+                hint="Opt-in para APUs e portáteis (ROG Ally / Legion Go / Steam Deck)."
+                checked={draftCfg.envOptions.inlineSmallCopies}
+                onChange={(v) => setE("inlineSmallCopies", v)}
+              />
+              <ToggleRow
                 label="Manter TODOS os PSOs Gráficos na RAM"
                 badge="64 GB+ RAM"
                 hint="Grava keep_graphics_pipelines = on em settings.ini [layer]. Use apenas com 64 GB+ RAM!"
@@ -870,6 +908,7 @@ export function SettingsPage({
                 { value: "es", label: "Español" },
                 { value: "de", label: "Deutsch" },
                 { value: "fr", label: "Français" },
+                { value: "it", label: "Italiano" },
                 { value: "pl", label: "Polski" },
                 { value: "ru", label: "Русский (Russo)" },
                 { value: "tr", label: "Türkçe" },
@@ -956,12 +995,12 @@ export function SettingsPage({
             />
             <ToggleRow
               label="Advisor de Hardware no Startup"
-              badge="LARP_NO_ADVISOR"
-              hint="Verifica shader heap e velocidade XMP/EXPO da RAM."
-              checked={!draftCfg.envOptions.noAdvisor}
+              badge="menu_style.ini"
+              hint="Verifica shader heap e velocidade XMP/EXPO da RAM (editável no F10)."
+              checked={draftNative.menuAdvisor !== "0"}
               onChange={(v) => {
-                setE("noAdvisor", !v);
                 setN("menuAdvisor", v ? "1" : "0");
+                setE("noAdvisor", false);
               }}
             />
           </div>
@@ -971,10 +1010,31 @@ export function SettingsPage({
       {/* TAB: AMD RADEON */}
       {tab === "amd" && (
         <SectionCard
-          title="Switches Específicos AMD Radeon (canal amd-test)"
+          title="Switches Específicos AMD Radeon (canal v1.2.4-amd)"
           subtitle="Usados pelas builds Windows AMD (RX 6000 / 7000 / 9000). Em GPUs NVIDIA, deixe nos padrões."
         >
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <TextField
+              label="Versão do FSR Frame Generation"
+              badge="options.ini / LARP_FSR_FG_VERSION"
+              placeholder="default (ex: 3.1 para RX 9000)"
+              hint="Fixa a versão do FSR FG (ex.: 3.1 se 4.x falhar em RX 9000). Sincronizado com options.ini em builds AMD."
+              value={draftCfg.amdOptions.fsrFgVersion}
+              onChange={(v) => setAmd("fsrFgVersion", v)}
+            />
+            <SelectField
+              label="Afinidade de Núcleos CPU"
+              badge="LARP_CORES"
+              hint="Controla em quais núcleos o jogo roda (X3D / híbridos / multi-CCD)."
+              value={draftCfg.amdOptions.cores}
+              onChange={(v) => setAmd("cores", v)}
+              options={[
+                { value: "fast", label: "Fast (padrão — CCD X3D / P-cores)" },
+                { value: "ccd", label: "CCD (1º CCD em Ryzen 9 simétricos)" },
+                { value: "title", label: "Title (1 núcleo por core do console)" },
+                { value: "free", label: "Free (sem afinidade)" },
+              ]}
+            />
             <SelectField
               label="No Live Quads"
               badge="LARP_NO_LIVE_QUADS"
@@ -1036,9 +1096,16 @@ export function SettingsPage({
           <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2">
             <ToggleRow
               label="AMD Radeon Anti-Lag 2"
-              badge="LARP_ANTILAG2=1"
-              checked={draftCfg.amdOptions.antilag2}
-              onChange={(v) => setAmd("antilag2", v)}
+              badge="settings.ini"
+              hint="Editável ao vivo no F10 na build v1.2.4-amd (desliga automaticamente com Frame Gen)."
+              checked={
+                draftNative.antilag2 === "on" ||
+                (draftNative.antilag2 === "default" && draftCfg.amdOptions.antilag2)
+              }
+              onChange={(v) => {
+                setN("antilag2", v ? "on" : "off");
+                setAmd("antilag2", false);
+              }}
             />
             <ToggleRow
               label="Compiler Guard (amdxc64 crash recovery)"
@@ -1084,8 +1151,8 @@ export function SettingsPage({
       {/* TAB: IMPORT / EXPORT F10 */}
       {tab === "share" && (
         <SectionCard
-          title="Compartilhar Configurações (Compatível com F10 v1.2.0)"
-          subtitle="Formato oficial [larp-settings] version = 1: exporta vídeo, menu e controles, omitindo caminhos e limites de memória específicos do seu PC."
+          title="Compartilhar Configurações (Compatível com F10 LarpCity)"
+          subtitle="Formato oficial [larp-settings] version = 1 (; LarpCity settings export): exporta vídeo, menu e controles, omitindo caminhos e limites de memória específicos do seu PC."
         >
           <div className="flex flex-wrap gap-3">
             <button

@@ -111,7 +111,7 @@ export const en: Record<string, string> = {
   "cache.customDir": "Custom Pipeline Cache Folder (other SSD)",
 
   "updater.title": "Updates (GitHub · Codeberg)",
-  "updater.subtitle": "Downloads official UPDATE or FULL releases from gamingwithhomie/larp with SHA-256 verification, keeping data\\, cache\\, controls.ini and mods\\ intact.",
+  "updater.subtitle": "Downloads official LarpCity (larpcity/larp) UPDATE or FULL releases with SHA-256 verification, keeping data\\, cache\\, controls.ini and mods\\ intact.",
   "updater.checkNow": "Check Releases",
   "updater.installUpdate": "Update (UPDATE.zip)",
   "updater.installFull": "Full Reinstall (FULL.zip)",
