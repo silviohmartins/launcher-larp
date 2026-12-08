@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "LARP Launcher",
-  "version": "1.0.3",
+  "version": "1.1.0",
   "identifier": "com.larp.launcher",
   "build": {
     "beforeDevCommand": "bun run dev",
@@ -12,14 +12,15 @@
   "app": {
     "windows": [
       {
-        "title": "LARP Launcher",
+        "title": "Grand Theft Auto VI — LARP Launcher",
         "width": 1240,
         "height": 800,
         "minWidth": 1024,
         "minHeight": 680,
         "resizable": true,
+        "decorations": false,
         "center": true,
-        "backgroundColor": "#0B0E14"
+        "backgroundColor": "#0A0816"
       }
     ],
     "security": {

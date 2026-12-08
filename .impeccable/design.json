@@ -1,0 +1,848 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-08T22:50:00Z",
+  "title": "Design System: Grand Theft Auto VI — LARP Launcher",
+  "extensions": {
+    "colorMeta": {
+      "sunset-rose": {
+        "role": "primary",
+        "displayName": "Sunset Rose",
+        "canonical": "oklch(61.1% 0.2232 356.3)",
+        "tonalRamp": [
+          "oklch(15% 0.0714 356.3)",
+          "oklch(26% 0.1295 356.3)",
+          "oklch(38% 0.183 356.3)",
+          "oklch(50% 0.2143 356.3)",
+          "oklch(62% 0.2232 356.3)",
+          "oklch(74% 0.1741 356.3)",
+          "oklch(86% 0.0982 356.3)",
+          "oklch(95% 0.0402 356.3)"
+        ]
+      },
+      "sunset-rose-soft": {
+        "role": "primary",
+        "displayName": "Sunset Rose Soft",
+        "canonical": "oklch(78.1% 0.1538 349.2)",
+        "tonalRamp": [
+          "oklch(15% 0.0492 349.2)",
+          "oklch(26% 0.0892 349.2)",
+          "oklch(38% 0.1261 349.2)",
+          "oklch(50% 0.1476 349.2)",
+          "oklch(62% 0.1538 349.2)",
+          "oklch(74% 0.12 349.2)",
+          "oklch(86% 0.0677 349.2)",
+          "oklch(95% 0.0277 349.2)"
+        ]
+      },
+      "ignition-rose": {
+        "role": "primary",
+        "displayName": "Ignition Rose",
+        "canonical": "oklch(52.8% 0.2025 358.8)",
+        "tonalRamp": [
+          "oklch(15% 0.0648 358.8)",
+          "oklch(26% 0.1174 358.8)",
+          "oklch(38% 0.1661 358.8)",
+          "oklch(50% 0.1944 358.8)",
+          "oklch(62% 0.2025 358.8)",
+          "oklch(74% 0.158 358.8)",
+          "oklch(86% 0.0891 358.8)",
+          "oklch(95% 0.0365 358.8)"
+        ]
+      },
+      "ignition-crimson": {
+        "role": "primary",
+        "displayName": "Ignition Crimson",
+        "canonical": "oklch(57.5% 0.2062 6.9)",
+        "tonalRamp": [
+          "oklch(15% 0.066 6.9)",
+          "oklch(26% 0.1196 6.9)",
+          "oklch(38% 0.1691 6.9)",
+          "oklch(50% 0.198 6.9)",
+          "oklch(62% 0.2062 6.9)",
+          "oklch(74% 0.1608 6.9)",
+          "oklch(86% 0.0907 6.9)",
+          "oklch(95% 0.0371 6.9)"
+        ]
+      },
+      "ignition-ember": {
+        "role": "primary",
+        "displayName": "Ignition Ember",
+        "canonical": "oklch(58.4% 0.1779 34.7)",
+        "tonalRamp": [
+          "oklch(15% 0.0569 34.7)",
+          "oklch(26% 0.1032 34.7)",
+          "oklch(38% 0.1459 34.7)",
+          "oklch(50% 0.1708 34.7)",
+          "oklch(62% 0.1779 34.7)",
+          "oklch(74% 0.1388 34.7)",
+          "oklch(86% 0.0783 34.7)",
+          "oklch(95% 0.032 34.7)"
+        ]
+      },
+      "sunset-coral": {
+        "role": "primary",
+        "displayName": "Sunset Coral",
+        "canonical": "oklch(72.7% 0.1757 41.2)",
+        "tonalRamp": [
+          "oklch(15% 0.0562 41.2)",
+          "oklch(26% 0.1019 41.2)",
+          "oklch(38% 0.1441 41.2)",
+          "oklch(50% 0.1687 41.2)",
+          "oklch(62% 0.1757 41.2)",
+          "oklch(74% 0.137 41.2)",
+          "oklch(86% 0.0773 41.2)",
+          "oklch(95% 0.0316 41.2)"
+        ]
+      },
+      "rim-cobalt": {
+        "role": "primary",
+        "displayName": "Vice Rim Cobalt",
+        "canonical": "oklch(55.9% 0.1951 261.9)",
+        "tonalRamp": [
+          "oklch(15% 0.0624 261.9)",
+          "oklch(26% 0.1132 261.9)",
+          "oklch(38% 0.16 261.9)",
+          "oklch(50% 0.1873 261.9)",
+          "oklch(62% 0.1951 261.9)",
+          "oklch(74% 0.1522 261.9)",
+          "oklch(86% 0.0858 261.9)",
+          "oklch(95% 0.0351 261.9)"
+        ]
+      },
+      "rim-violet": {
+        "role": "primary",
+        "displayName": "Vice Rim Violet",
+        "canonical": "oklch(54.5% 0.221 301.8)",
+        "tonalRamp": [
+          "oklch(15% 0.0707 301.8)",
+          "oklch(26% 0.1282 301.8)",
+          "oklch(38% 0.1812 301.8)",
+          "oklch(50% 0.2122 301.8)",
+          "oklch(62% 0.221 301.8)",
+          "oklch(74% 0.1724 301.8)",
+          "oklch(86% 0.0972 301.8)",
+          "oklch(95% 0.0398 301.8)"
+        ]
+      },
+      "biscayne-cyan": {
+        "role": "secondary",
+        "displayName": "Biscayne Cyan",
+        "canonical": "oklch(84.6% 0.1258 204)",
+        "tonalRamp": [
+          "oklch(15% 0.0403 204)",
+          "oklch(26% 0.073 204)",
+          "oklch(38% 0.1032 204)",
+          "oklch(50% 0.1208 204)",
+          "oklch(62% 0.1258 204)",
+          "oklch(74% 0.0981 204)",
+          "oklch(86% 0.0554 204)",
+          "oklch(95% 0.0226 204)"
+        ]
+      },
+      "palm-emerald": {
+        "role": "tertiary",
+        "displayName": "Palm Emerald",
+        "canonical": "oklch(81.4% 0.1719 158.6)",
+        "tonalRamp": [
+          "oklch(15% 0.055 158.6)",
+          "oklch(26% 0.0997 158.6)",
+          "oklch(38% 0.141 158.6)",
+          "oklch(50% 0.165 158.6)",
+          "oklch(62% 0.1719 158.6)",
+          "oklch(74% 0.1341 158.6)",
+          "oklch(86% 0.0756 158.6)",
+          "oklch(95% 0.0309 158.6)"
+        ]
+      },
+      "sunset-gold": {
+        "role": "tertiary",
+        "displayName": "Sunset Gold",
+        "canonical": "oklch(84.2% 0.141 76.6)",
+        "tonalRamp": [
+          "oklch(15% 0.0451 76.6)",
+          "oklch(26% 0.0818 76.6)",
+          "oklch(38% 0.1156 76.6)",
+          "oklch(50% 0.1354 76.6)",
+          "oklch(62% 0.141 76.6)",
+          "oklch(74% 0.11 76.6)",
+          "oklch(86% 0.062 76.6)",
+          "oklch(95% 0.0254 76.6)"
+        ]
+      },
+      "coral-crimson": {
+        "role": "tertiary",
+        "displayName": "Coral Crimson",
+        "canonical": "oklch(69.7% 0.198 12.2)",
+        "tonalRamp": [
+          "oklch(15% 0.0634 12.2)",
+          "oklch(26% 0.1148 12.2)",
+          "oklch(38% 0.1624 12.2)",
+          "oklch(50% 0.1901 12.2)",
+          "oklch(62% 0.198 12.2)",
+          "oklch(74% 0.1544 12.2)",
+          "oklch(86% 0.0871 12.2)",
+          "oklch(95% 0.0356 12.2)"
+        ]
+      },
+      "crash-surface": {
+        "role": "tertiary",
+        "displayName": "Crash Surface",
+        "canonical": "oklch(22.3% 0.0503 338.8)",
+        "tonalRamp": [
+          "oklch(15% 0.0161 338.8)",
+          "oklch(26% 0.0292 338.8)",
+          "oklch(38% 0.0412 338.8)",
+          "oklch(50% 0.0483 338.8)",
+          "oklch(62% 0.0503 338.8)",
+          "oklch(74% 0.0392 338.8)",
+          "oklch(86% 0.0221 338.8)",
+          "oklch(95% 0.0091 338.8)"
+        ]
+      },
+      "stop-surface": {
+        "role": "tertiary",
+        "displayName": "Stop Surface",
+        "canonical": "oklch(25.5% 0.0684 355.7)",
+        "tonalRamp": [
+          "oklch(15% 0.0219 355.7)",
+          "oklch(26% 0.0397 355.7)",
+          "oklch(38% 0.0561 355.7)",
+          "oklch(50% 0.0657 355.7)",
+          "oklch(62% 0.0684 355.7)",
+          "oklch(74% 0.0534 355.7)",
+          "oklch(86% 0.0301 355.7)",
+          "oklch(95% 0.0123 355.7)"
+        ]
+      },
+      "window-close-hover": {
+        "role": "tertiary",
+        "displayName": "Window Close Hover",
+        "canonical": "oklch(58.2% 0.2053 16.6)",
+        "tonalRamp": [
+          "oklch(15% 0.0657 16.6)",
+          "oklch(26% 0.1191 16.6)",
+          "oklch(38% 0.1683 16.6)",
+          "oklch(50% 0.1971 16.6)",
+          "oklch(62% 0.2053 16.6)",
+          "oklch(74% 0.1601 16.6)",
+          "oklch(86% 0.0903 16.6)",
+          "oklch(95% 0.037 16.6)"
+        ]
+      },
+      "dusk-console": {
+        "role": "neutral",
+        "displayName": "Dusk Console",
+        "canonical": "oklch(13.3% 0.0275 291.2)",
+        "tonalRamp": [
+          "oklch(15% 0.0144 291.2)",
+          "oklch(26% 0.0261 291.2)",
+          "oklch(38% 0.0369 291.2)",
+          "oklch(50% 0.0432 291.2)",
+          "oklch(62% 0.045 291.2)",
+          "oklch(74% 0.0351 291.2)",
+          "oklch(86% 0.0198 291.2)",
+          "oklch(95% 0.0081 291.2)"
+        ]
+      },
+      "dusk-void": {
+        "role": "neutral",
+        "displayName": "Dusk Void",
+        "canonical": "oklch(14.6% 0.0301 289)",
+        "tonalRamp": [
+          "oklch(15% 0.0144 289)",
+          "oklch(26% 0.0261 289)",
+          "oklch(38% 0.0369 289)",
+          "oklch(50% 0.0432 289)",
+          "oklch(62% 0.045 289)",
+          "oklch(74% 0.0351 289)",
+          "oklch(86% 0.0198 289)",
+          "oklch(95% 0.0081 289)"
+        ]
+      },
+      "dusk-input": {
+        "role": "neutral",
+        "displayName": "Dusk Input",
+        "canonical": "oklch(15.4% 0.0336 290.6)",
+        "tonalRamp": [
+          "oklch(15% 0.0144 290.6)",
+          "oklch(26% 0.0261 290.6)",
+          "oklch(38% 0.0369 290.6)",
+          "oklch(50% 0.0432 290.6)",
+          "oklch(62% 0.045 290.6)",
+          "oklch(74% 0.0351 290.6)",
+          "oklch(86% 0.0198 290.6)",
+          "oklch(95% 0.0081 290.6)"
+        ]
+      },
+      "dusk-titlebar": {
+        "role": "neutral",
+        "displayName": "Dusk Titlebar",
+        "canonical": "oklch(15.9% 0.0353 289.9)",
+        "tonalRamp": [
+          "oklch(15% 0.0144 289.9)",
+          "oklch(26% 0.0261 289.9)",
+          "oklch(38% 0.0369 289.9)",
+          "oklch(50% 0.0432 289.9)",
+          "oklch(62% 0.045 289.9)",
+          "oklch(74% 0.0351 289.9)",
+          "oklch(86% 0.0198 289.9)",
+          "oklch(95% 0.0081 289.9)"
+        ]
+      },
+      "dusk-dock": {
+        "role": "neutral",
+        "displayName": "Dusk Dock",
+        "canonical": "oklch(16.7% 0.0408 290.5)",
+        "tonalRamp": [
+          "oklch(15% 0.0144 290.5)",
+          "oklch(26% 0.0261 290.5)",
+          "oklch(38% 0.0369 290.5)",
+          "oklch(50% 0.0432 290.5)",
+          "oklch(62% 0.045 290.5)",
+          "oklch(74% 0.0351 290.5)",
+          "oklch(86% 0.0198 290.5)",
+          "oklch(95% 0.0081 290.5)"
+        ]
+      },
+      "dusk-rail": {
+        "role": "neutral",
+        "displayName": "Dusk Rail",
+        "canonical": "oklch(17.2% 0.0406 290.7)",
+        "tonalRamp": [
+          "oklch(15% 0.0144 290.7)",
+          "oklch(26% 0.0261 290.7)",
+          "oklch(38% 0.0369 290.7)",
+          "oklch(50% 0.0432 290.7)",
+          "oklch(62% 0.045 290.7)",
+          "oklch(74% 0.0351 290.7)",
+          "oklch(86% 0.0198 290.7)",
+          "oklch(95% 0.0081 290.7)"
+        ]
+      },
+      "dusk-surface": {
+        "role": "neutral",
+        "displayName": "Dusk Surface",
+        "canonical": "oklch(19.6% 0.0452 289.5)",
+        "tonalRamp": [
+          "oklch(15% 0.0145 289.5)",
+          "oklch(26% 0.0262 289.5)",
+          "oklch(38% 0.0371 289.5)",
+          "oklch(50% 0.0434 289.5)",
+          "oklch(62% 0.0452 289.5)",
+          "oklch(74% 0.0353 289.5)",
+          "oklch(86% 0.0199 289.5)",
+          "oklch(95% 0.0081 289.5)"
+        ]
+      },
+      "dusk-secondary-fill": {
+        "role": "neutral",
+        "displayName": "Dusk Secondary Fill",
+        "canonical": "oklch(22.1% 0.0569 290.1)",
+        "tonalRamp": [
+          "oklch(15% 0.0182 290.1)",
+          "oklch(26% 0.033 290.1)",
+          "oklch(38% 0.0467 290.1)",
+          "oklch(50% 0.0546 290.1)",
+          "oklch(62% 0.0569 290.1)",
+          "oklch(74% 0.0444 290.1)",
+          "oklch(86% 0.025 290.1)",
+          "oklch(95% 0.0102 290.1)"
+        ]
+      },
+      "dusk-raised": {
+        "role": "neutral",
+        "displayName": "Dusk Raised",
+        "canonical": "oklch(23.5% 0.0598 289.6)",
+        "tonalRamp": [
+          "oklch(15% 0.0191 289.6)",
+          "oklch(26% 0.0347 289.6)",
+          "oklch(38% 0.049 289.6)",
+          "oklch(50% 0.0574 289.6)",
+          "oklch(62% 0.0598 289.6)",
+          "oklch(74% 0.0466 289.6)",
+          "oklch(86% 0.0263 289.6)",
+          "oklch(95% 0.0108 289.6)"
+        ]
+      },
+      "dusk-nav-active": {
+        "role": "neutral",
+        "displayName": "Dusk Nav Active",
+        "canonical": "oklch(24.6% 0.0697 290)",
+        "tonalRamp": [
+          "oklch(15% 0.0223 290)",
+          "oklch(26% 0.0404 290)",
+          "oklch(38% 0.0572 290)",
+          "oklch(50% 0.0669 290)",
+          "oklch(62% 0.0697 290)",
+          "oklch(74% 0.0544 290)",
+          "oklch(86% 0.0307 290)",
+          "oklch(95% 0.0125 290)"
+        ]
+      },
+      "dusk-disabled-fill": {
+        "role": "neutral",
+        "displayName": "Dusk Disabled Fill",
+        "canonical": "oklch(25.2% 0.0591 291.7)",
+        "tonalRamp": [
+          "oklch(15% 0.0189 291.7)",
+          "oklch(26% 0.0343 291.7)",
+          "oklch(38% 0.0485 291.7)",
+          "oklch(50% 0.0567 291.7)",
+          "oklch(62% 0.0591 291.7)",
+          "oklch(74% 0.0461 291.7)",
+          "oklch(86% 0.026 291.7)",
+          "oklch(95% 0.0106 291.7)"
+        ]
+      },
+      "dusk-secondary-hover": {
+        "role": "neutral",
+        "displayName": "Dusk Secondary Hover",
+        "canonical": "oklch(26.4% 0.0723 289.7)",
+        "tonalRamp": [
+          "oklch(15% 0.0231 289.7)",
+          "oklch(26% 0.0419 289.7)",
+          "oklch(38% 0.0593 289.7)",
+          "oklch(50% 0.0694 289.7)",
+          "oklch(62% 0.0723 289.7)",
+          "oklch(74% 0.0564 289.7)",
+          "oklch(86% 0.0318 289.7)",
+          "oklch(95% 0.013 289.7)"
+        ]
+      },
+      "dusk-window-frame": {
+        "role": "neutral",
+        "displayName": "Dusk Window Frame",
+        "canonical": "oklch(29.2% 0.0793 289.8)",
+        "tonalRamp": [
+          "oklch(15% 0.0254 289.8)",
+          "oklch(26% 0.046 289.8)",
+          "oklch(38% 0.065 289.8)",
+          "oklch(50% 0.0761 289.8)",
+          "oklch(62% 0.0793 289.8)",
+          "oklch(74% 0.0619 289.8)",
+          "oklch(86% 0.0349 289.8)",
+          "oklch(95% 0.0143 289.8)"
+        ]
+      },
+      "border-subtle": {
+        "role": "neutral",
+        "displayName": "Border Subtle",
+        "canonical": "oklch(67.7% 0.1201 294.2 / 0.15)",
+        "tonalRamp": [
+          "oklch(15% 0.0384 294.2)",
+          "oklch(26% 0.0697 294.2)",
+          "oklch(38% 0.0985 294.2)",
+          "oklch(50% 0.1153 294.2)",
+          "oklch(62% 0.1201 294.2)",
+          "oklch(74% 0.0937 294.2)",
+          "oklch(86% 0.0528 294.2)",
+          "oklch(95% 0.0216 294.2)"
+        ]
+      },
+      "border-strong": {
+        "role": "neutral",
+        "displayName": "Border Strong",
+        "canonical": "oklch(75.6% 0.1176 295.8 / 0.3)",
+        "tonalRamp": [
+          "oklch(15% 0.0376 295.8)",
+          "oklch(26% 0.0682 295.8)",
+          "oklch(38% 0.0964 295.8)",
+          "oklch(50% 0.1129 295.8)",
+          "oklch(62% 0.1176 295.8)",
+          "oklch(74% 0.0917 295.8)",
+          "oklch(86% 0.0517 295.8)",
+          "oklch(95% 0.0212 295.8)"
+        ]
+      },
+      "border-active": {
+        "role": "neutral",
+        "displayName": "Border Active",
+        "canonical": "oklch(61.1% 0.2232 356.3 / 0.55)",
+        "tonalRamp": [
+          "oklch(15% 0.0714 356.3)",
+          "oklch(26% 0.1295 356.3)",
+          "oklch(38% 0.183 356.3)",
+          "oklch(50% 0.2143 356.3)",
+          "oklch(62% 0.2232 356.3)",
+          "oklch(74% 0.1741 356.3)",
+          "oklch(86% 0.0982 356.3)",
+          "oklch(95% 0.0402 356.3)"
+        ]
+      },
+      "ink-bright": {
+        "role": "neutral",
+        "displayName": "Ink Bright",
+        "canonical": "oklch(98.1% 0.011 303.1)",
+        "tonalRamp": [
+          "oklch(15% 0.0144 303.1)",
+          "oklch(26% 0.0261 303.1)",
+          "oklch(38% 0.0369 303.1)",
+          "oklch(50% 0.0432 303.1)",
+          "oklch(62% 0.045 303.1)",
+          "oklch(74% 0.0351 303.1)",
+          "oklch(86% 0.0198 303.1)",
+          "oklch(95% 0.0081 303.1)"
+        ]
+      },
+      "ink-primary": {
+        "role": "neutral",
+        "displayName": "Ink Primary",
+        "canonical": "oklch(96.8% 0.0177 300.1)",
+        "tonalRamp": [
+          "oklch(15% 0.0144 300.1)",
+          "oklch(26% 0.0261 300.1)",
+          "oklch(38% 0.0369 300.1)",
+          "oklch(50% 0.0432 300.1)",
+          "oklch(62% 0.045 300.1)",
+          "oklch(74% 0.0351 300.1)",
+          "oklch(86% 0.0198 300.1)",
+          "oklch(95% 0.0081 300.1)"
+        ]
+      },
+      "ink-secondary": {
+        "role": "neutral",
+        "displayName": "Ink Secondary",
+        "canonical": "oklch(83.8% 0.0478 297.5)",
+        "tonalRamp": [
+          "oklch(15% 0.0153 297.5)",
+          "oklch(26% 0.0277 297.5)",
+          "oklch(38% 0.0392 297.5)",
+          "oklch(50% 0.0459 297.5)",
+          "oklch(62% 0.0478 297.5)",
+          "oklch(74% 0.0373 297.5)",
+          "oklch(86% 0.021 297.5)",
+          "oklch(95% 0.0086 297.5)"
+        ]
+      },
+      "ink-muted": {
+        "role": "neutral",
+        "displayName": "Ink Muted",
+        "canonical": "oklch(70.1% 0.0706 297)",
+        "tonalRamp": [
+          "oklch(15% 0.0226 297)",
+          "oklch(26% 0.0409 297)",
+          "oklch(38% 0.0579 297)",
+          "oklch(50% 0.0678 297)",
+          "oklch(62% 0.0706 297)",
+          "oklch(74% 0.0551 297)",
+          "oklch(86% 0.0311 297)",
+          "oklch(95% 0.0127 297)"
+        ]
+      },
+      "ink-disabled": {
+        "role": "neutral",
+        "displayName": "Ink Disabled",
+        "canonical": "oklch(65% 0.0748 296.2)",
+        "tonalRamp": [
+          "oklch(15% 0.0239 296.2)",
+          "oklch(26% 0.0434 296.2)",
+          "oklch(38% 0.0613 296.2)",
+          "oklch(50% 0.0718 296.2)",
+          "oklch(62% 0.0748 296.2)",
+          "oklch(74% 0.0583 296.2)",
+          "oklch(86% 0.0329 296.2)",
+          "oklch(95% 0.0135 296.2)"
+        ]
+      },
+      "ink-placeholder": {
+        "role": "neutral",
+        "displayName": "Ink Placeholder",
+        "canonical": "oklch(63% 0.0753 296.1)",
+        "tonalRamp": [
+          "oklch(15% 0.0241 296.1)",
+          "oklch(26% 0.0437 296.1)",
+          "oklch(38% 0.0617 296.1)",
+          "oklch(50% 0.0723 296.1)",
+          "oklch(62% 0.0753 296.1)",
+          "oklch(74% 0.0587 296.1)",
+          "oklch(86% 0.0331 296.1)",
+          "oklch(95% 0.0136 296.1)"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "Panoramic Play hero h1 over gta6-banner.png (scales from 40px to 44px at xl >= 1280px, uppercase)."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Top-level PageHeader h2 titles across Settings, Controls, Mods, Saves, Cache, Updates, and Diagnostics (uppercase)."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "SectionCard h3 headings, CrashBanner h4 alert titles, Launch CTA label (19px ExtraBold), and TitleBar brand mark (15px Bold)."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Default Figtree Variable UI text (13.5px base, 13px form inputs/toggles, 12px-12.5px subtitles/buttons, 11px-11.5px field hints; prose capped at 68ch-70ch)."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Tabular JetBrains Mono Variable telemetry pills, LaunchDock profile switches, shortcut keycaps, INI badges (10px), path fields (12px), and play.log lines (11.5px)."
+      }
+    },
+    "shadows": [
+      {
+        "name": "launch-cta-rest",
+        "value": "0 10px 26px -8px rgba(212, 41, 100, 0.52), inset 0 1px 0 rgba(255, 228, 240, 0.24)",
+        "purpose": "Warm sunset glow and top specular rim on the primary Launch CTA at rest."
+      },
+      {
+        "name": "launch-cta-hover",
+        "value": "0 12px 28px -6px rgba(228, 50, 111, 0.62), inset 0 1px 0 rgba(255, 236, 245, 0.34)",
+        "purpose": "Elevated sunset bloom on .launch-cta:hover."
+      },
+      {
+        "name": "launch-cta-active",
+        "value": "0 4px 14px -4px rgba(212, 41, 100, 0.48)",
+        "purpose": "Compressed tactile press shadow paired with translateY(1px) on .launch-cta:active."
+      },
+      {
+        "name": "primary-btn-glow",
+        "value": "0 6px 18px -6px rgba(212, 41, 100, 0.42)",
+        "purpose": "Restrained rose lift on secondary-page primary buttons (.dusk-btn-primary)."
+      },
+      {
+        "name": "nav-active-glow",
+        "value": "0 6px 16px -10px rgba(225, 45, 135, 0.45)",
+        "purpose": "Subtle ambient rose underline lift on the active Sidebar navigation item."
+      },
+      {
+        "name": "crash-banner-glow",
+        "value": "0 12px 28px -12px rgba(255, 92, 124, 0.35)",
+        "purpose": "High-salience crimson ambient glow under CrashBanner."
+      },
+      {
+        "name": "toast-floating",
+        "value": "0 14px 32px -8px rgba(6, 4, 14, 0.8)",
+        "purpose": "Deep plum separation shadow lifting ToastStack above the bottom LaunchDock."
+      },
+      {
+        "name": "field-focus-ring",
+        "value": "0 0 0 2px rgba(225, 45, 135, 0.24)",
+        "purpose": "Soft Sunset Rose focus halo on .field-control:focus."
+      },
+      {
+        "name": "toggle-thumb",
+        "value": "0 2px 4px rgba(0, 0, 0, 0.4)",
+        "purpose": "Crisp separation on the white 16px switch knob inside ToggleRow."
+      },
+      {
+        "name": "hero-logo-drop",
+        "value": "drop-shadow(0 10px 22px rgba(0, 0, 0, 0.75))",
+        "purpose": "Legibility shadow behind gta6-logo.png over the Vice City sunset sky."
+      },
+      {
+        "name": "hero-title-drop",
+        "value": "drop-shadow(0 4px 14px rgba(0, 0, 0, 0.7))",
+        "purpose": "Legibility shadow behind the 40px/44px hero display h1."
+      }
+    ],
+    "motion": [
+      {
+        "name": "ease-dusk-out",
+        "value": "cubic-bezier(0.16, 1, 0.3, 1)",
+        "purpose": "Fast exponential deceleration for .launch-cta interactions and page stage entry."
+      },
+      {
+        "name": "ease-control",
+        "value": "ease",
+        "purpose": "Standard easing for 140ms button, input, and border color state shifts."
+      },
+      {
+        "name": "duration-control",
+        "value": "140ms",
+        "purpose": "Hover, active, and focus transitions on .dusk-btn-primary, .dusk-btn-secondary, and .field-control."
+      },
+      {
+        "name": "duration-cta",
+        "value": "150ms",
+        "purpose": "Filter, transform, and shadow transitions on .launch-cta."
+      },
+      {
+        "name": "duration-stage-enter",
+        "value": "210ms",
+        "purpose": "Single authored page switch animation (.dusk-stage-enter / @keyframes dusk-stage-in: opacity 0.88 -> 1, translateY(5px -> 0))."
+      },
+      {
+        "name": "duration-progress",
+        "value": "300ms",
+        "purpose": "Smooth shader compilation bar width fill in LaunchDock (200ms for release downloads in UpdaterPage)."
+      },
+      {
+        "name": "reduced-motion-clamp",
+        "value": "@media (prefers-reduced-motion: reduce) { .dusk-stage-enter { animation: none; } *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; } }",
+        "purpose": "Global reduced-motion safeguard disabling stage entry and clamping all transitions/animations."
+      }
+    ],
+    "breakpoints": [
+      { "name": "sm", "value": "640px" },
+      { "name": "md", "value": "768px" },
+      { "name": "window-min", "value": "1024px" },
+      { "name": "lg", "value": "1024px" },
+      { "name": "dock-skip-label", "value": "1100px" },
+      { "name": "window-default", "value": "1240px" },
+      { "name": "xl", "value": "1280px" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Launch Ignition CTA",
+      "kind": "button",
+      "refersTo": "button-launch",
+      "description": "Primary 3-stop warm sunset ignition CTA in LaunchDock (WCAG AA >= 4.5:1 across all stops).",
+      "html": "<button type=\"button\" class=\"ds-launch-cta\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"currentColor\" aria-hidden=\"true\"><polygon points=\"6 3 20 12 6 21 6 3\"/></svg>JOGAR</button>",
+      "css": ".ds-launch-cta { display: inline-flex; align-items: center; gap: 10px; height: 44px; padding: 0 28px; border-radius: 8px; border: 1px solid rgba(255, 198, 224, 0.28); background: linear-gradient(100deg, #be1869 0%, #d42964 52%, #cf4726 100%); color: #ffffff; font-family: \"Barlow Condensed\", \"Bahnschrift\", sans-serif; font-size: 19px; font-weight: 800; letter-spacing: 0.09em; text-transform: uppercase; cursor: pointer; box-shadow: 0 10px 26px -8px rgba(212, 41, 100, 0.52), inset 0 1px 0 rgba(255, 228, 240, 0.24); transition: filter 150ms cubic-bezier(0.16, 1, 0.3, 1), transform 150ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 150ms cubic-bezier(0.16, 1, 0.3, 1); } .ds-launch-cta:hover:not(:disabled) { background: linear-gradient(100deg, #d11f76 0%, #e4326f 52%, #de512d 100%); box-shadow: 0 12px 28px -6px rgba(228, 50, 111, 0.62), inset 0 1px 0 rgba(255, 236, 245, 0.34); } .ds-launch-cta:active:not(:disabled) { transform: translateY(1px); box-shadow: 0 4px 14px -4px rgba(212, 41, 100, 0.48); } .ds-launch-cta:focus-visible { outline: 2px solid var(--accent-rose, #e12d87); outline-offset: 2px; } .ds-launch-cta:disabled { background: #231c3c; color: #9386b8; border-color: rgba(156, 136, 218, 0.14); box-shadow: none; cursor: not-allowed; }"
+    },
+    {
+      "name": "Primary Form Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Rose-crimson commit button used on Settings Save, Diagnostics Zip Logs, and CrashBanner Apply Fix.",
+      "html": "<button type=\"button\" class=\"ds-btn-primary\"><svg width=\"14\" height=\"14\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M15.2 3a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z\"/><path d=\"M17 21v-7a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v7\"/><path d=\"M7 3v4a1 1 0 0 0 1 1h7\"/></svg>Salvar alterações</button>",
+      "css": ".ds-btn-primary { display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 16px; border-radius: 8px; border: 1px solid rgba(255, 190, 220, 0.25); background: linear-gradient(100deg, #be1869 0%, #d42964 100%); color: #ffffff; font-family: \"Figtree Variable\", system-ui, sans-serif; font-size: 12px; font-weight: 600; cursor: pointer; box-shadow: 0 6px 18px -6px rgba(212, 41, 100, 0.42); transition: background 140ms ease, border-color 140ms ease, transform 140ms ease; } .ds-btn-primary:hover:not(:disabled) { background: linear-gradient(100deg, #d22078 0%, #e63473 100%); border-color: rgba(255, 210, 232, 0.38); } .ds-btn-primary:active:not(:disabled) { transform: translateY(1px); } .ds-btn-primary:focus-visible { outline: 2px solid var(--accent-rose, #e12d87); outline-offset: 2px; } .ds-btn-primary:disabled { background: #231c3c; color: #9386b8; border-color: rgba(156, 136, 218, 0.14); box-shadow: none; cursor: not-allowed; }"
+    },
+    {
+      "name": "Secondary Twilight Button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Quiet plum action control for Browse, Refresh, Precompile Shaders, and utility rail actions.",
+      "html": "<button type=\"button\" class=\"ds-btn-secondary\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"#ffbe55\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z\"/></svg>Pré-compilar Shaders</button>",
+      "css": ".ds-btn-secondary { display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 14px; border-radius: 8px; border: 1px solid rgba(168, 146, 232, 0.22); background: #1b1533; color: #ede7ff; font-family: \"Figtree Variable\", system-ui, sans-serif; font-size: 12px; font-weight: 600; white-space: nowrap; cursor: pointer; transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease; } .ds-btn-secondary:hover:not(:disabled) { background: #251d45; border-color: rgba(225, 45, 135, 0.45); color: #ffffff; } .ds-btn-secondary:focus-visible { outline: 2px solid var(--accent-rose, #e12d87); outline-offset: 2px; } .ds-btn-secondary:disabled { opacity: 0.42; cursor: not-allowed; }"
+    },
+    {
+      "name": "Text & Select Field",
+      "kind": "input",
+      "refersTo": "input-field",
+      "description": "Recessed dark-plum INI input and custom-chevron select control with Sunset Rose focus halo.",
+      "html": "<div class=\"ds-field-group\"><div class=\"ds-field-head\"><label class=\"ds-field-label\" for=\"ds-upscaler\">Upscaler Mode</label><span class=\"ds-field-badge\">settings.ini</span></div><select id=\"ds-upscaler\" class=\"ds-field-control ds-field-select\"><option value=\"quality\">FSR 3 / DLSS Quality</option><option value=\"balanced\">Balanced</option><option value=\"performance\">Performance</option></select><p class=\"ds-field-hint\">Sincronizado ao vivo com o menu F10 in-game.</p></div>",
+      "css": ".ds-field-group { display: flex; flex-direction: column; gap: 6px; font-family: \"Figtree Variable\", system-ui, sans-serif; } .ds-field-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; } .ds-field-label { font-size: 12px; font-weight: 500; color: var(--ink-secondary, #cdc4e6); } .ds-field-badge { border-radius: 4px; background: #211a3d; padding: 2px 6px; font-family: \"JetBrains Mono Variable\", monospace; font-size: 10px; color: #bfb3de; } .ds-field-control { height: 36px; width: 100%; border-radius: 8px; border: 1px solid var(--border-subtle, rgba(156, 136, 218, 0.15)); background: var(--bg-input, #0c0919); color: var(--ink-primary, #f6f2ff); padding: 0 12px; font-size: 13px; transition: border-color 140ms ease, background-color 140ms ease, box-shadow 140ms ease; } .ds-field-select { appearance: none; padding-right: 32px; background-image: url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23b5a7d8' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E\"); background-repeat: no-repeat; background-position: right 10px center; background-size: 13px 13px; } .ds-field-control:hover { border-color: var(--border-strong, rgba(182, 160, 242, 0.3)); } .ds-field-control:focus { outline: none; border-color: var(--accent-rose, #e12d87); background-color: var(--bg-rail, #100c20); box-shadow: 0 0 0 2px rgba(225, 45, 135, 0.24); } .ds-field-hint { margin: 0; font-size: 11px; line-height: 1.35; color: var(--ink-muted, #a396c6); }"
+    },
+    {
+      "name": "Sunset Switch Row",
+      "kind": "input",
+      "refersTo": "toggle-row",
+      "description": "Hoverable settings toggle row pairing INI metadata with a rose-to-coral active switch track.",
+      "html": "<label class=\"ds-toggle-row\"><div><div class=\"ds-toggle-title\"><span>D3D12 DRED Diagnostics</span><span class=\"ds-toggle-badge\">LARP_D3D12_DRED</span></div><p class=\"ds-toggle-hint\">Captura breadcrumbs da GPU em crashes DXGI.</p></div><button type=\"button\" role=\"switch\" aria-checked=\"true\" class=\"ds-switch ds-switch-on\"><span class=\"ds-switch-thumb\"></span></button></label>",
+      "css": ".ds-toggle-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; border-radius: 8px; padding: 10px; cursor: pointer; font-family: \"Figtree Variable\", system-ui, sans-serif; transition: background-color 140ms ease; } .ds-toggle-row:hover { background: rgba(30, 24, 56, 0.7); } .ds-toggle-title { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 500; color: var(--ink-primary, #f6f2ff); } .ds-toggle-badge { border-radius: 4px; background: #211a3d; padding: 2px 6px; font-family: \"JetBrains Mono Variable\", monospace; font-size: 10px; color: #bfb3de; } .ds-toggle-hint { margin: 2px 0 0; font-size: 11.5px; color: var(--ink-muted, #a396c6); } .ds-switch { position: relative; margin-top: 2px; height: 22px; width: 40px; flex-shrink: 0; border-radius: 9999px; border: 1px solid var(--border-subtle, rgba(156, 136, 218, 0.15)); background: #251e42; padding: 0; cursor: pointer; transition: background 140ms ease, border-color 140ms ease; } .ds-switch-on { background: linear-gradient(90deg, #c71f72 0%, #e0532d 100%); border-color: rgba(255, 140, 199, 0.5); } .ds-switch:focus-visible { outline: 2px solid var(--accent-rose, #e12d87); outline-offset: 2px; } .ds-switch-thumb { display: block; height: 16px; width: 16px; border-radius: 9999px; background: #ffffff; box-shadow: 0 2px 4px rgba(0, 0, 0, 0.4); transform: translateX(2px); transition: transform 140ms ease; } .ds-switch-on .ds-switch-thumb { transform: translateX(20px); }"
+    },
+    {
+      "name": "Sidebar Navigation",
+      "kind": "nav",
+      "refersTo": "nav-item-active",
+      "description": "232px plum rail navigation destinations showing active amethyst state, resting hover, and status indicators.",
+      "html": "<nav class=\"ds-nav\" aria-label=\"Primary\"><button type=\"button\" aria-current=\"page\" class=\"ds-nav-item ds-nav-active\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><polygon points=\"6 3 20 12 6 21 6 3\"/></svg><span>Jogar</span><span class=\"ds-nav-err\">1</span></button><button type=\"button\" class=\"ds-nav-item\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><line x1=\"21\" x2=\"14\" y1=\"4\" y2=\"4\"/><line x1=\"10\" x2=\"3\" y1=\"4\" y2=\"4\"/><line x1=\"21\" x2=\"12\" y1=\"12\" y2=\"12\"/><line x1=\"8\" x2=\"3\" y1=\"12\" y2=\"12\"/><line x1=\"21\" x2=\"16\" y1=\"20\" y2=\"20\"/><line x1=\"12\" x2=\"3\" y1=\"20\" y2=\"20\"/><line x1=\"14\" x2=\"14\" y1=\"2\" y2=\"6\"/><line x1=\"8\" x2=\"8\" y1=\"10\" y2=\"14\"/><line x1=\"16\" x2=\"16\" y1=\"18\" y2=\"22\"/></svg><span>Configurações</span><span class=\"ds-nav-dot\"></span></button></nav>",
+      "css": ".ds-nav { display: flex; flex-direction: column; gap: 4px; width: 232px; background: var(--bg-rail, #100c20); padding: 12px; border-right: 1px solid var(--border-subtle, rgba(156, 136, 218, 0.15)); font-family: \"Figtree Variable\", system-ui, sans-serif; } .ds-nav-item { display: flex; align-items: center; gap: 10px; width: 100%; border-radius: 8px; border: 1px solid transparent; background: transparent; padding: 8px 12px; text-align: left; font-size: 13.5px; font-weight: 500; color: #b1a4d1; cursor: pointer; transition: background-color 140ms ease, color 140ms ease; } .ds-nav-item svg { color: #8a7cb0; flex-shrink: 0; } .ds-nav-item span:first-of-type { flex: 1; } .ds-nav-item:hover { background: #191330; color: var(--ink-primary, #f6f2ff); } .ds-nav-item:hover svg { color: #d5cbef; } .ds-nav-active, .ds-nav-active:hover { background: #21193f; border-color: #5d4299; color: #ffffff; box-shadow: 0 6px 16px -10px rgba(225, 45, 135, 0.45); } .ds-nav-active svg, .ds-nav-active:hover svg { color: var(--accent-rose-soft, #ff8cc7); } .ds-nav-item:focus-visible { outline: 2px solid var(--accent-rose, #e12d87); outline-offset: 2px; } .ds-nav-err { display: inline-flex; align-items: center; justify-content: center; height: 20px; min-width: 20px; padding: 0 6px; border-radius: 9999px; background: rgba(255, 92, 124, 0.2); color: #ff8ba2; font-family: \"JetBrains Mono Variable\", monospace; font-size: 10.5px; font-weight: 600; font-variant-numeric: tabular-nums; } .ds-nav-dot { height: 8px; width: 8px; border-radius: 9999px; background: var(--accent-cyan, #4ce4f2); }"
+    },
+    {
+      "name": "Status Pills & Keycaps",
+      "kind": "chip",
+      "refersTo": "status-pill-neutral",
+      "description": "Tabular monospace StatusPill semantic set (info, ok, warn, error, rose, neutral) and hotkey kbd cap.",
+      "html": "<div class=\"ds-chip-row\"><span class=\"ds-pill ds-pill-info\">v1.4.2 · main</span><span class=\"ds-pill ds-pill-ok\">Heap 2048 MiB</span><span class=\"ds-pill ds-pill-warn\">Defender</span><span class=\"ds-pill ds-pill-error\">ttdb missing</span><span class=\"ds-pill ds-pill-neutral\">42 .dxil</span><kbd class=\"ds-kbd\">F10</kbd></div>",
+      "css": ".ds-chip-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; } .ds-pill { display: inline-flex; align-items: center; gap: 6px; border-radius: 9999px; border: 1px solid transparent; padding: 2px 10px; font-family: \"JetBrains Mono Variable\", monospace; font-size: 11px; font-weight: 500; font-variant-numeric: tabular-nums; } .ds-pill-info { border-color: rgba(76, 228, 242, 0.35); background: rgba(76, 228, 242, 0.12); color: #7ceef8; } .ds-pill-ok { border-color: rgba(60, 227, 152, 0.35); background: rgba(60, 227, 152, 0.12); color: #64f0b1; } .ds-pill-warn { border-color: rgba(255, 190, 85, 0.35); background: rgba(255, 190, 85, 0.12); color: #ffd182; } .ds-pill-error { border-color: rgba(255, 92, 124, 0.4); background: rgba(255, 92, 124, 0.14); color: #ff8ca3; } .ds-pill-neutral { border-color: var(--border-subtle, rgba(156, 136, 218, 0.15)); background: rgba(28, 22, 54, 0.9); color: var(--ink-secondary, #cdc4e6); } .ds-kbd { border-radius: 6px; border: 1px solid #3e316e; background: var(--bg-titlebar, #0d0a1b); padding: 2px 8px; font-family: \"JetBrains Mono Variable\", monospace; font-size: 11px; font-weight: 600; color: var(--accent-rose-soft, #ff8cc7); }"
+    },
+    {
+      "name": "Dusk Surface Card",
+      "kind": "card",
+      "refersTo": "card-surface",
+      "description": "Flat 12px-radius twilight surface with condensed uppercase header and hairline-divided ledger rows.",
+      "html": "<section class=\"ds-card\"><div class=\"ds-card-head\"><div><h3 class=\"ds-card-title\">Telemetria do Sistema</h3><p class=\"ds-card-sub\">Leitura direta do backend Rust.</p></div><span class=\"ds-card-meta\">6/6 OK</span></div><div class=\"ds-ledger\"><div class=\"ds-ledger-row\"><span class=\"ds-ledger-key\">NVIDIA GeForce RTX 4080</span><span class=\"ds-ledger-val\">16.0 GB</span></div><div class=\"ds-ledger-row\"><span class=\"ds-ledger-key\">AMD Ryzen 7 7800X3D</span><span class=\"ds-ledger-val-muted\">16T</span></div></div></section>",
+      "css": ".ds-card { background: var(--bg-surface, #151128); border: 1px solid var(--border-subtle, rgba(156, 136, 218, 0.15)); border-radius: 12px; padding: 16px; color: var(--ink-primary, #f6f2ff); font-family: \"Figtree Variable\", system-ui, sans-serif; } .ds-card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; border-bottom: 1px solid var(--border-subtle, rgba(156, 136, 218, 0.15)); padding-bottom: 10px; margin-bottom: 12px; } .ds-card-title { margin: 0; font-family: \"Barlow Condensed\", \"Bahnschrift\", sans-serif; font-size: 18px; font-weight: 700; line-height: 1.25; letter-spacing: 0.04em; text-transform: uppercase; color: #faf7ff; } .ds-card-sub { margin: 2px 0 0; font-size: 12px; color: var(--ink-muted, #a396c6); } .ds-card-meta { font-family: \"JetBrains Mono Variable\", monospace; font-size: 11px; font-variant-numeric: tabular-nums; color: var(--ink-muted, #a396c6); } .ds-ledger-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; border-top: 1px solid var(--border-subtle, rgba(156, 136, 218, 0.15)); font-size: 12px; } .ds-ledger-row:first-child { border-top: none; padding-top: 0; } .ds-ledger-row:last-child { padding-bottom: 0; } .ds-ledger-key { font-family: \"JetBrains Mono Variable\", monospace; font-weight: 600; color: var(--ink-primary, #f6f2ff); } .ds-ledger-val { font-family: \"JetBrains Mono Variable\", monospace; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--accent-cyan, #4ce4f2); } .ds-ledger-val-muted { font-family: \"JetBrains Mono Variable\", monospace; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--ink-secondary, #cdc4e6); }"
+    },
+    {
+      "name": "Crash Diagnosis Banner",
+      "kind": "card",
+      "refersTo": "crash-banner",
+      "description": "Post-crash diagnostic alert carrying hex exit code, offset, recommended fixes, and one-click recovery actions.",
+      "html": "<div class=\"ds-crash\"><div class=\"ds-crash-head\"><svg width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"#ff7a96\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3\"/><path d=\"M12 9v4\"/><path d=\"M12 17h.01\"/></svg><div class=\"ds-crash-body\"><div class=\"ds-crash-title-row\"><h4 class=\"ds-crash-title\">Crash Detectado</h4><span class=\"ds-crash-code\">exit -1073741819 (0xC0000005)</span><span class=\"ds-crash-offset\">+0x04A2F10</span></div><p class=\"ds-crash-cause\">NVIDIA Shader Heap abaixo de 1024 MiB durante compilação de pipeline D3D12.</p></div></div></div>",
+      "css": ".ds-crash { border-radius: 12px; border: 1px solid rgba(255, 92, 124, 0.45); background: #2a1123; padding: 16px; box-shadow: 0 12px 28px -12px rgba(255, 92, 124, 0.35); font-family: \"Figtree Variable\", system-ui, sans-serif; } .ds-crash-head { display: flex; align-items: flex-start; gap: 12px; } .ds-crash-body { display: flex; flex-direction: column; gap: 8px; } .ds-crash-title-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; } .ds-crash-title { margin: 0; font-family: \"Barlow Condensed\", \"Bahnschrift\", sans-serif; font-size: 18px; font-weight: 700; letter-spacing: 0.03em; text-transform: uppercase; color: #fff4f7; } .ds-crash-code { border-radius: 4px; background: rgba(255, 92, 124, 0.2); padding: 2px 8px; font-family: \"JetBrains Mono Variable\", monospace; font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums; color: #ffa3b7; } .ds-crash-offset { border-radius: 4px; background: rgba(255, 190, 85, 0.15); padding: 2px 8px; font-family: \"JetBrains Mono Variable\", monospace; font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums; color: #ffd182; } .ds-crash-cause { margin: 0; max-width: 68ch; font-size: 13px; color: #f9e6ee; }"
+    },
+    {
+      "name": "Twilight Ignition Dock",
+      "kind": "custom",
+      "refersTo": "launch-dock",
+      "description": "Signature 68px persistent bottom dock pairing segmented Console/Input selectors with Precompile and Launch actions.",
+      "html": "<footer class=\"ds-dock\"><div class=\"ds-dock-left\"><div class=\"ds-seg\" role=\"group\" aria-label=\"Console\"><button type=\"button\" aria-pressed=\"true\" class=\"ds-seg-btn ds-seg-rose\">Series X · 4K</button><button type=\"button\" aria-pressed=\"false\" class=\"ds-seg-btn\">Series S · 1080p</button></div><div class=\"ds-seg\" role=\"group\" aria-label=\"Input\"><button type=\"button\" aria-pressed=\"true\" class=\"ds-seg-btn ds-seg-cyan\">PS5</button><button type=\"button\" aria-pressed=\"false\" class=\"ds-seg-btn\">KB+M</button></div></div><div class=\"ds-dock-right\"><button type=\"button\" class=\"ds-dock-cta\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"currentColor\" aria-hidden=\"true\"><polygon points=\"6 3 20 12 6 21 6 3\"/></svg>JOGAR</button></div></footer>",
+      "css": ".ds-dock { display: flex; align-items: center; justify-content: space-between; gap: 12px; height: 68px; border-top: 1px solid var(--border-subtle, rgba(156, 136, 218, 0.15)); background: var(--bg-dock, #0f0b1f); padding: 0 20px; } .ds-dock-left, .ds-dock-right { display: flex; align-items: center; gap: 10px; } .ds-seg { display: flex; align-items: center; border-radius: 8px; border: 1px solid var(--border-subtle, rgba(156, 136, 218, 0.15)); background: var(--bg-void, #0a0816); padding: 2px; } .ds-seg-btn { border-radius: 6px; border: 1px solid transparent; background: transparent; padding: 6px 10px; font-family: \"JetBrains Mono Variable\", monospace; font-size: 11px; font-weight: 600; color: var(--ink-muted, #a396c6); cursor: pointer; transition: color 140ms ease, background-color 140ms ease; } .ds-seg-btn:hover { color: var(--ink-primary, #f6f2ff); } .ds-seg-btn:focus-visible { outline: 2px solid var(--accent-rose, #e12d87); outline-offset: 2px; } .ds-seg-rose { border-color: rgba(225, 45, 135, 0.6); background: #251a48; color: #ffffff; } .ds-seg-cyan { border-color: rgba(76, 228, 242, 0.55); background: #1b2242; color: #e6fdff; } .ds-dock-cta { display: inline-flex; align-items: center; gap: 10px; height: 44px; padding: 0 24px; border-radius: 8px; border: 1px solid rgba(255, 198, 224, 0.28); background: linear-gradient(100deg, #be1869 0%, #d42964 52%, #cf4726 100%); color: #ffffff; font-family: \"Barlow Condensed\", \"Bahnschrift\", sans-serif; font-size: 19px; font-weight: 800; letter-spacing: 0.09em; text-transform: uppercase; cursor: pointer; box-shadow: 0 10px 26px -8px rgba(212, 41, 100, 0.52), inset 0 1px 0 rgba(255, 228, 240, 0.24); transition: filter 150ms cubic-bezier(0.16, 1, 0.3, 1), transform 150ms cubic-bezier(0.16, 1, 0.3, 1); } .ds-dock-cta:hover { background: linear-gradient(100deg, #d11f76 0%, #e4326f 52%, #de512d 100%); } .ds-dock-cta:active { transform: translateY(1px); }"
+    }
+  ],
+  "narrative": {
+    "northStar": "Ocean Drive Dusk",
+    "overview": "Ocean Drive Dusk replaces generic dark-slate utility wrappers with a twilight Leonida desktop command center tuned for Grand Theft Auto VI on the LARP D3D12 compatibility layer. Deep plum-indigo architectural surfaces absorb prolonged configuration sessions without eye strain, while a single 2px Vice Sunset spectrum crown and warm rose-coral ignition gradients signal launch readiness and primary actions. Operational honesty leads every view: real hardware telemetry, real pre-flight health checks, real INI targets (`settings.ini`, `menu_style.ini`, `controls.ini`), and live `play.log` streams sit cleanly inside hairline-divided planes rather than decorative cards-in-cards or retro synthwave neon clichés.\n\nEvery shipping visual asset and typeface is bundled locally for reliable offline Windows execution. The panoramic coastal sunset banner (`src/assets/gta6-banner.png`, 1376×470, sourced from user-provided `D:\\GAMES\\gta6\\Larp-Launcher-140\\assets\\gta6-banner.png`) and official emblem (`src/assets/gta6-logo.png`, 1350×1100, sourced from `D:\\GAMES\\gta6\\Larp-Launcher-140\\icon.png`) anchor the opening Play hero and frameless titlebar, while `Barlow Condensed`, `Figtree Variable`, and `JetBrains Mono Variable` ship via local `@fontsource` bundles with zero external CDN dependencies.\n\nBrowser and Tauri WebView surfaces inherit the same twilight plum palette from the window perimeter inward: `src-tauri/tauri.conf.json` sets a frameless native window background of `#0a0816`, `index.html` locks `<html class=\"dark\">` and body `#0a0816`, text selection highlights in translucent Sunset Rose (`rgba(225, 45, 135, 0.36)`) with white text, text carets glow in Sunset Rose Soft (`#ff8cc7`), native checkboxes use `#e12d87`, custom `<select>` controls render a lavender-tinted SVG chevron over `#151128` option menus, and custom 7px rounded scrollbars stay recessed in translucent violet (`rgba(132, 112, 194, 0.28)`).",
+    "keyCharacteristics": [
+      "Deep twilight plum-indigo ground and panel hierarchy (`#080612` through `#2c2350`) with zero neutral charcoal or generic slate grays.",
+      "Action-only rose-to-ember sunset ignition reserved strictly for Launch, Save, and active toggle tracks, crowned by a single 2px edge-to-edge Vice Sunset spectrum rim.",
+      "Cool Biscayne Cyan (`#4ce4f2`) separated exclusively for live GPU/VRAM telemetry, active input presets, and sync/update indicators.",
+      "Condensed theatrical display titles (`Barlow Condensed`) paired with crisp humanist UI copy (`Figtree Variable`) and tabular monospace diagnostics (`JetBrains Mono Variable`).",
+      "Frameless Windows desktop architecture (`38px` draggable titlebar, `232px` navigation rail, persistent `68px` bottom Launch Dock) keeping launch controls one click away on every screen.",
+      "Flat hairline-divided operational ledgers that avoid nested card-in-card chrome and respect global `prefers-reduced-motion` clamping (`0.01ms`)."
+    ],
+    "rules": [
+      {
+        "name": "The Action-Only Ignition Rule",
+        "body": "Reserve the rose-to-crimson-to-ember sunset gradient (`#be1869 → #d42964 → #cf4726`) strictly for Launch, primary form commits, active toggle tracks, and active shader compilation progress—never for passive card backgrounds or decorative panels.",
+        "section": "colors"
+      },
+      {
+        "name": "The Chromatic Telemetry Separation Rule",
+        "body": "Keep warm Sunset Rose/Coral for user actions and active execution while reserving cool Biscayne Cyan (`#4ce4f2`) for hardware telemetry, active input presets, and sync/update signals so controls and readouts never compete visually.",
+        "section": "colors"
+      },
+      {
+        "name": "The Zero-Charcoal Ground Rule",
+        "body": "Every dark plane, trough, and border must carry the plum-indigo hue family (`~290°` OKLCH) from `#080612` to `#2c2350`; never introduce neutral gray, pure black `#000000`, or Tailwind slate/zinc surfaces.",
+        "section": "colors"
+      },
+      {
+        "name": "The Tabular Telemetry Rule",
+        "body": "Every numeric counter, VRAM figure, Heap MiB readout, percentage, PID, crash exit hex code, and INI badge must render in `JetBrains Mono Variable` with `font-variant-numeric: tabular-nums` so live updates never jitter horizontally.",
+        "section": "typography"
+      },
+      {
+        "name": "The Condensed-Chrome Discipline Rule",
+        "body": "Use uppercase `Barlow Condensed` strictly for `h1`–`h4` headings, the titlebar brand mark, and the primary Launch CTA; never set body paragraphs, form labels, or log rows in condensed uppercase display type.",
+        "section": "typography"
+      },
+      {
+        "name": "The Persistent Ignition Floor Rule",
+        "body": "Keep the `68px` `LaunchDock` pinned across all eight pages and lock the `Sidebar` utility footer to the exact same `68px` height so horizontal seams align cleanly across the bottom of the application.",
+        "section": "layout"
+      },
+      {
+        "name": "The Unobstructed Right-Third Horizon Rule",
+        "body": "Anchor hero branding and status pills to the left two-thirds and top-right sky corner of `.vice-hero-stage` so the Vice City palm silhouettes, skyline, and streaking car in `gta6-banner.png` stay clear on the right.",
+        "section": "layout"
+      },
+      {
+        "name": "The Flat-By-Default Surface Rule",
+        "body": "Workspace panels (`.dusk-surface`) carry zero drop shadow at rest; depth comes from plum tonal stepping and translucent hairlines, reserving shadows strictly for primary CTAs, active navigation, crash alerts, and floating toasts.",
+        "section": "elevation"
+      },
+      {
+        "name": "The Hairline-Over-Nesting Rule",
+        "body": "Inside a `.dusk-surface` container, separate repeated rows (health checks, hardware ledger entries, hotkey bindings) with `1px` `divide-y` `--border-subtle` hairlines rather than wrapping each row in a nested inner card box.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do keep all window grounds, panels, inputs, and borders inside the plum-indigo tonal ladder (`#080612` through `#2c2350`) with `rgba(156, 136, 218, 0.15)` hairlines (**The Zero-Charcoal Ground Rule**).",
+      "Do reserve the rose-crimson-ember gradient (`#be1869 → #d42964 → #cf4726`) exclusively for Launch, primary save/fix commits, active toggle tracks, and live shader progress (**The Action-Only Ignition Rule**).",
+      "Do use Biscayne Cyan (`#4ce4f2`) consistently for live hardware readouts, input preset active pills, and sync/update signals, with `JetBrains Mono Variable` and `tabular-nums` on every numeric value (**The Chromatic Telemetry Separation Rule** & **The Tabular Telemetry Rule**).",
+      "Do divide stacked rows inside `.dusk-surface` cards with `1px` `--border-subtle` hairlines rather than nested boxes (**The Hairline-Over-Nesting Rule**).",
+      "Do keep the `68px` `LaunchDock` and `68px` `Sidebar` footer aligned pixel-flush across all eight pages (**The Persistent Ignition Floor Rule**).",
+      "Do keep bundled assets (`gta6-banner.png`, `gta6-logo.png`) and `@fontsource` typefaces local and offline-ready, preserving the unobstructed right-third Vice City skyline and car in the Play hero (**The Unobstructed Right-Third Horizon Rule**).",
+      "Do route all new animated transitions through the `140ms–210ms` deceleration budget and respect the global `prefers-reduced-motion: reduce` clamp (`0.01ms !important`)."
+    ],
+    "donts": [
+      "Don't introduce neutral gray, `#000000`, or Tailwind slate/zinc card backgrounds anywhere in the shell.",
+      "Don't apply drop shadows to resting `.dusk-surface` panels or nest card boxes inside `.dusk-surface` containers (**The Flat-By-Default Surface Rule**).",
+      "Don't place sunset gradients, neon outer glows, or retro wireframe grid tropes onto passive cards, navigation chrome, or sidebar surfaces.",
+      "Don't place text, forms, or wide badges over the right third of `.vice-hero-stage` where the Vice City palms, skyline, and streaking car sit in `gta6-banner.png`.",
+      "Don't set body prose, form labels, or log output in uppercase `Barlow Condensed` (**The Condensed-Chrome Discipline Rule**).",
+      "Don't load remote Google Fonts/CDN stylesheets or fabricate fake news, store prices, friends lists, or telemetry that the Rust backend does not supply.",
+      "Don't add `animate-pulse` to idle or decorative UI elements; reserve pulsing indicators solely for live running processes or active input capture."
+    ]
+  }
+}

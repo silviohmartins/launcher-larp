@@ -9,9 +9,16 @@ import {
   Terminal,
   ExternalLink,
   Globe,
+  Cpu,
 } from "lucide-react";
 import { useI18n } from "../i18n";
-import type { BuildInfo, PageId, ProcessStatus } from "../lib/types";
+import type {
+  BuildInfo,
+  HardwareInfo,
+  HealthReport,
+  PageId,
+  ProcessStatus,
+} from "../lib/types";
 import { api } from "../lib/tauri";
 
 const NAV_ITEMS: { id: PageId; labelKey: string; icon: typeof Play }[] = [
@@ -29,6 +36,8 @@ export function Sidebar({
   active,
   onSelect,
   build,
+  hardware,
+  health,
   processStatus,
   hasUpdate,
   healthErrors,
@@ -36,32 +45,23 @@ export function Sidebar({
   active: PageId;
   onSelect: (p: PageId) => void;
   build: BuildInfo;
+  hardware: HardwareInfo | null;
+  health: HealthReport | null;
   processStatus: ProcessStatus;
   hasUpdate: boolean;
   healthErrors: number;
 }) {
   const { t, lang, setLang } = useI18n();
+  const primaryGpu = hardware?.primaryGpu;
+  const vramLabel =
+    primaryGpu && primaryGpu.vramMb > 0
+      ? `${(primaryGpu.vramMb / 1024).toFixed(0)} GB`
+      : "—";
 
   return (
-    <aside className="flex h-full w-[228px] shrink-0 flex-col border-r border-white/[0.07] bg-[#090C11] select-none">
-      {/* Brand header */}
-      <div className="flex items-center gap-3 border-b border-white/[0.06] px-4 py-4">
-        <div className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[#F06449]/35 bg-gradient-to-br from-[#1C2433] to-[#0E131D]">
-          <span className="font-display text-base font-bold text-[#F1F3F7]">L</span>
-          <span className="absolute right-1.5 bottom-1.5 h-1.5 w-1.5 rounded-full bg-[#F06449]" />
-        </div>
-        <div className="min-w-0">
-          <div className="font-display text-sm font-bold tracking-tight text-[#F1F3F7]">
-            {t("app.name")}
-          </div>
-          <div className="truncate font-mono text-[10.5px] text-[#7D879B]">
-            {build.version ? `${build.version} · ${build.channel}` : t("app.subtitle")}
-          </div>
-        </div>
-      </div>
-
-      {/* Navigation rail */}
-      <nav className="flex-1 space-y-0.5 overflow-y-auto px-2.5 py-3">
+    <aside className="flex h-full w-[232px] shrink-0 flex-col border-r border-[var(--border-subtle)] bg-[var(--bg-rail)] select-none">
+      {/* Primary navigation rail */}
+      <nav aria-label="Primary" className="flex-1 space-y-1 overflow-y-auto px-3 py-4">
         {NAV_ITEMS.map((item) => {
           const Icon = item.icon;
           const isActive = active === item.id;
@@ -70,75 +70,108 @@ export function Sidebar({
               key={item.id}
               type="button"
               onClick={() => onSelect(item.id)}
-              className={`group relative flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-[13px] font-medium transition ${
+              aria-current={isActive ? "page" : undefined}
+              className={`group flex w-full items-center gap-2.5 rounded-lg border px-3 py-2 text-left text-[13.5px] font-medium transition ${
                 isActive
-                  ? "bg-[#161D2B] text-[#F1F3F7]"
-                  : "text-[#8B95A8] hover:bg-white/[0.03] hover:text-[#D5DCE8]"
+                  ? "border-[#5D4299] bg-[#21193F] text-[#FFFFFF] shadow-[0_6px_16px_-10px_rgba(225,45,135,0.45)]"
+                  : "border-transparent text-[#B1A4D1] hover:bg-[#191330] hover:text-[#F6F2FF]"
               }`}
             >
-              {isActive && (
-                <span className="absolute top-1.5 bottom-1.5 left-0 w-[3px] rounded-r-full bg-[#F06449]" />
-              )}
               <Icon
-                className={`h-4 w-4 shrink-0 ${
-                  isActive ? "text-[#F06449]" : "text-[#6B758A] group-hover:text-[#A5AFC2]"
+                className={`h-4 w-4 shrink-0 transition-colors ${
+                  isActive
+                    ? "text-[#FF8CC7]"
+                    : "text-[#8A7CB0] group-hover:text-[#D5CBEF]"
                 }`}
               />
               <span className="flex-1 truncate">{t(item.labelKey)}</span>
 
               {item.id === "dashboard" && healthErrors > 0 && (
-                <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-[#E84855]/20 px-1 font-mono text-[10px] text-[#E84855]">
+                <span className="tabular-nums flex h-5 min-w-5 items-center justify-center rounded-full bg-[#FF5C7C]/20 px-1.5 font-mono text-[10.5px] font-semibold text-[#FF8BA2]">
                   {healthErrors}
                 </span>
               )}
               {item.id === "updater" && hasUpdate && (
-                <span className="h-2 w-2 rounded-full bg-[#2EC4B6]" />
+                <span
+                  className="h-2 w-2 rounded-full bg-[#4CE4F2]"
+                  title="Atualização disponível"
+                />
               )}
               {item.id === "diagnostics" && processStatus.running && (
-                <span className="h-2 w-2 animate-pulse rounded-full bg-[#F06449]" />
+                <span
+                  className="h-2 w-2 animate-pulse rounded-full bg-[#FF6BB5]"
+                  title="Processo ativo"
+                />
               )}
             </button>
           );
         })}
       </nav>
 
-      {/* Footer status & language switch */}
-      <div className="space-y-2 border-t border-white/[0.06] p-3">
-        {processStatus.running && (
-          <div className="rounded-lg border border-[#F06449]/30 bg-[#F06449]/10 px-2.5 py-1.5">
-            <div className="flex items-center gap-2 text-[11px] font-medium text-[#F06449]">
-              <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#F06449]" />
-              {processStatus.mode === "preloading" ? "Preload ativo" : "LARP rodando"}
-            </div>
-            <div className="mt-0.5 truncate font-mono text-[10px] text-[#C8D0DF]">
-              PID {processStatus.pid}
-              {processStatus.shaderPercent !== null && !processStatus.shaderDone
-                ? ` · ${Math.round(processStatus.shaderPercent)}%`
-                : ""}
-            </div>
-          </div>
-        )}
-
-        <div className="flex items-center justify-between gap-1.5">
-          <button
-            type="button"
-            onClick={() => setLang(lang === "pt-BR" ? "en" : "pt-BR")}
-            className="flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-white/[0.07] bg-[#121722] px-2.5 py-1.5 font-mono text-[11px] text-[#9BA5B8] transition hover:border-white/[0.15] hover:text-white"
-            title="Switch language / Trocar idioma"
+      {/* Compact Hardware & Runtime Telemetry Strip (hairline-separated, no nested box) */}
+      <div className="border-t border-[var(--border-subtle)] px-4 py-3.5">
+        <div className="flex items-center justify-between gap-2 text-[11px] font-semibold text-[#C8BEE3]">
+          <span className="inline-flex items-center gap-1.5">
+            <Cpu className="h-3.5 w-3.5 text-[#4CE4F2]" />
+            {primaryGpu ? primaryGpu.vendor.toUpperCase() : "GPU"}
+          </span>
+          <span
+            className={`inline-flex items-center gap-1.5 font-mono text-[10.5px] ${
+              health?.readyToLaunch ? "text-[#3CE398]" : "text-[#FFBE55]"
+            }`}
           >
-            <Globe className="h-3.5 w-3.5 text-[#2EC4B6]" />
-            {lang === "pt-BR" ? "PT-BR" : "EN-US"}
-          </button>
-          <button
-            type="button"
-            onClick={() => api.openExternalUrl("https://github.com/larpcity/larp")}
-            className="flex items-center justify-center gap-1 rounded-lg border border-white/[0.07] bg-[#121722] px-2.5 py-1.5 font-mono text-[11px] text-[#9BA5B8] transition hover:border-white/[0.15] hover:text-white"
-            title="GitHub: larpcity/larp"
-          >
-            GitHub
-            <ExternalLink className="h-3 w-3" />
-          </button>
+            <span
+              className={`h-1.5 w-1.5 rounded-full ${
+                health?.readyToLaunch ? "bg-[#3CE398]" : "bg-[#FFBE55]"
+              }`}
+            />
+            {health?.readyToLaunch
+              ? lang === "pt-BR"
+                ? "Pronto"
+                : "Ready"
+              : lang === "pt-BR"
+              ? "Atenção"
+              : "Check"}
+          </span>
         </div>
+
+        <div
+          className="mt-1.5 truncate font-mono text-[11.5px] font-medium text-[#F4EFFF]"
+          title={primaryGpu?.name}
+        >
+          {primaryGpu ? primaryGpu.name : t("common.loading")}
+        </div>
+
+        <div className="mt-1.5 flex items-center justify-between font-mono text-[10.5px] text-[#A396C6]">
+          <span className="tabular-nums">VRAM {vramLabel}</span>
+          <span className="tabular-nums text-[#4CE4F2]">
+            {primaryGpu?.vendor === "nvidia" && hardware?.nvShaderHeapMb != null
+              ? `Heap ${hardware.nvShaderHeapMb}M`
+              : build.version || "—"}
+          </span>
+        </div>
+      </div>
+
+      {/* Footer utility controls — locked to h-[68px] to align seamlessly with LaunchDock */}
+      <div className="flex h-[68px] shrink-0 items-center gap-2 border-t border-[var(--border-subtle)] px-3">
+        <button
+          type="button"
+          onClick={() => setLang(lang === "pt-BR" ? "en" : "pt-BR")}
+          className="dusk-btn-secondary flex h-8 flex-1 items-center justify-center gap-1.5 rounded-lg font-mono text-[11px] font-medium"
+          title="Switch language / Trocar idioma"
+        >
+          <Globe className="h-3.5 w-3.5 text-[#4CE4F2]" />
+          {lang === "pt-BR" ? "PT-BR" : "EN-US"}
+        </button>
+        <button
+          type="button"
+          onClick={() => api.openExternalUrl("https://github.com/larpcity/larp")}
+          className="dusk-btn-secondary flex h-8 items-center justify-center gap-1.5 rounded-lg px-2.5 font-mono text-[11px] font-medium"
+          title="GitHub: larpcity/larp"
+        >
+          GitHub
+          <ExternalLink className="h-3 w-3 text-[#A396C6]" />
+        </button>
       </div>
     </aside>
   );

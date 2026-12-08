@@ -12,7 +12,7 @@ import {
 import { useI18n } from "../i18n";
 import { api, formatBytes } from "../lib/tauri";
 import type { LauncherConfig, ModsOverview } from "../lib/types";
-import { SectionCard, StatusPill, TextField, ToggleRow } from "../components/Field";
+import { PageHeader, SectionCard, StatusPill, TextField, ToggleRow } from "../components/Field";
 
 export function ModsPage({
   config,
@@ -90,62 +90,63 @@ export function ModsPage({
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="font-display text-xl font-bold text-[#F1F3F7]">{t("mods.title")}</h2>
-          <p className="text-xs text-[#8B95A8]">{t("mods.subtitle")}</p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <button
-            type="button"
-            onClick={handleAdd}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-[#F06449] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#FF765B]"
-          >
-            <Plus className="h-3.5 w-3.5" />
-            {t("mods.addMod")}
-          </button>
-          {data?.modsDir && (
+      <PageHeader
+        title={t("mods.title")}
+        subtitle={t("mods.subtitle")}
+        action={
+          <>
             <button
               type="button"
-              onClick={() => api.openPath(data.modsDir, false)}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-white/[0.1] bg-[#182030] px-3 py-2 text-xs text-[#CFD6E3] hover:bg-[#222D42]"
+              onClick={handleAdd}
+              className="dusk-btn-primary inline-flex h-9 items-center gap-1.5 rounded-lg px-3.5 text-xs font-semibold"
             >
-              <FolderOpen className="h-3.5 w-3.5" />
-              mods\
+              <Plus className="h-3.5 w-3.5" />
+              {t("mods.addMod")}
             </button>
-          )}
-          <button
-            type="button"
-            onClick={load}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-white/[0.1] bg-[#182030] px-3 py-2 text-xs text-[#CFD6E3] hover:bg-[#222D42]"
-          >
-            <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
-          </button>
-        </div>
-      </div>
+            {data?.modsDir && (
+              <button
+                type="button"
+                onClick={() => api.openPath(data.modsDir, false)}
+                className="dusk-btn-secondary inline-flex h-9 items-center gap-1.5 rounded-lg px-3 text-xs font-medium"
+              >
+                <FolderOpen className="h-3.5 w-3.5" />
+                mods\
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={load}
+              aria-label={t("common.refresh")}
+              className="dusk-btn-secondary inline-flex h-9 w-9 items-center justify-center rounded-lg"
+            >
+              <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
+            </button>
+          </>
+        }
+      />
 
-      {/* Installed Mods list */}
+      {/* Installed Mods list (hairline-divided, zero nested cards) */}
       <SectionCard title="Mods & Trainers Instalados (.dll / .asi)">
         {!data || data.mods.length === 0 ? (
-          <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-white/[0.08] py-8 text-center">
-            <Puzzle className="mb-2 h-7 w-7 text-[#5A6478]" />
-            <p className="text-xs text-[#8B95A8]">{t("mods.empty")}</p>
-            <p className="mt-1 text-[11px] text-[#667185]">
+          <div className="flex flex-col items-center justify-center rounded-lg border border-dashed border-[var(--border-subtle)] py-8 text-center">
+            <Puzzle className="mb-2 h-7 w-7 text-[#7E70A8]" />
+            <p className="text-xs text-[#B9AED6]">{t("mods.empty")}</p>
+            <p className="mt-1 text-[11px] text-[#9587BA]">
               Exemplos suportados: WorldSmith, Z-ROX, Kerosene e trainers .asi/.dll.
             </p>
           </div>
         ) : (
-          <div className="space-y-2">
+          <div className="divide-y divide-[var(--border-subtle)]">
             {data.mods.map((mod) => (
               <div
                 key={mod.path}
-                className="flex items-center justify-between gap-3 rounded-lg border border-white/[0.06] bg-[#0F141E]/85 px-3.5 py-2.5"
+                className="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"
               >
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2">
                     <span
                       className={`font-mono text-xs font-semibold ${
-                        mod.enabled ? "text-[#F1F3F7]" : "text-[#6D778B] line-through"
+                        mod.enabled ? "text-[#FAF7FF]" : "text-[#8D80B2] line-through"
                       }`}
                     >
                       {mod.name}.{mod.extension}
@@ -154,7 +155,7 @@ export function ModsPage({
                       {mod.enabled ? "Ativo" : "Desativado"}
                     </StatusPill>
                   </div>
-                  <div className="mt-0.5 font-mono text-[11px] text-[#7D879B]">
+                  <div className="mt-0.5 font-mono text-[11px] text-[#A396C6]">
                     {mod.sourceDir} · {formatBytes(mod.sizeBytes)}
                   </div>
                 </div>
@@ -162,10 +163,10 @@ export function ModsPage({
                   <button
                     type="button"
                     onClick={() => handleToggle(mod.path, !mod.enabled)}
-                    className={`rounded-lg border px-3 py-1 text-xs font-semibold transition ${
+                    className={`rounded-lg border px-3 py-1.5 text-xs font-semibold transition ${
                       mod.enabled
-                        ? "border-white/10 bg-[#1A2233] text-[#CFD6E3] hover:bg-[#232D42]"
-                        : "border-[#2EC4B6]/40 bg-[#2EC4B6]/10 text-[#2EC4B6] hover:bg-[#2EC4B6]/20"
+                        ? "border-[var(--border-subtle)] bg-[#1D1736] text-[#DCD4F2] hover:bg-[#271F48]"
+                        : "border-[#3CE398]/40 bg-[#3CE398]/12 text-[#64F0B1] hover:bg-[#3CE398]/20"
                     }`}
                   >
                     {mod.enabled ? "Desativar" : "Ativar"}
@@ -173,8 +174,9 @@ export function ModsPage({
                   <button
                     type="button"
                     onClick={() => handleDelete(mod.path, mod.fileName)}
-                    className="rounded-lg border border-white/[0.08] p-1.5 text-[#7F8A9E] hover:border-[#E84855]/40 hover:text-[#E84855]"
+                    className="rounded-lg border border-[var(--border-subtle)] p-1.5 text-[#A396C6] transition hover:border-[#FF5C7C]/50 hover:text-[#FF8CA3]"
                     title="Remover arquivo"
+                    aria-label={`Remover ${mod.fileName}`}
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>
@@ -192,7 +194,7 @@ export function ModsPage({
           <button
             type="button"
             onClick={saveLoaderFlags}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-[#F06449] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#FF765B]"
+            className="dusk-btn-primary inline-flex h-8 items-center gap-1.5 rounded-lg px-3 text-xs font-semibold"
           >
             <Save className="h-3.5 w-3.5" />
             {t("common.save")}
@@ -210,12 +212,12 @@ export function ModsPage({
           <ToggleRow
             label="Boot Limpo (Ignorar todos os Mods)"
             badge="LARP_NO_MODS=1"
-            hint="Desativa temporariamente o carregamento de Larp\\mods\\."
+            hint="Desativa temporariamente o carregamento de Larp\mods\."
             checked={draftEnv.noMods}
             onChange={(v) => setDraftEnv((p) => ({ ...p, noMods: v }))}
           />
         </div>
-        <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
           <TextField
             label="Nome de Processo Simulado para Mods"
             badge="LARP_HOST_NAME"
@@ -229,7 +231,7 @@ export function ModsPage({
             label="DLL Externa do MFG Unlocker (opcional)"
             badge="LARP_MFG_UNLOCKER_DLL"
             mono
-            placeholder="vazio = busca automática em mfg\\"
+            placeholder="vazio = busca automática em mfg\"
             value={draftEnv.mfgUnlockerDll}
             onChange={(v) => setDraftEnv((p) => ({ ...p, mfgUnlockerDll: v }))}
           />
@@ -238,25 +240,25 @@ export function ModsPage({
 
       {/* Runtime components */}
       <SectionCard title={t("mods.runtimesTitle")}>
-        <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2">
+        <div className="grid grid-cols-1 gap-x-6 divide-y divide-[var(--border-subtle)] md:grid-cols-2 md:divide-y-0">
           {data?.runtimes.map((rt) => (
             <div
               key={rt.id}
-              className="flex items-start justify-between gap-3 rounded-lg border border-white/[0.06] bg-[#0F141E]/85 p-3"
+              className="flex items-start justify-between gap-3 border-b border-[var(--border-subtle)] py-3 last:border-b-0"
             >
-              <div className="flex items-start gap-2.5 min-w-0">
+              <div className="flex min-w-0 items-start gap-2.5">
                 {rt.installed ? (
-                  <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#2EC4B6]" />
+                  <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#3CE398]" />
                 ) : (
                   <XCircle
                     className={`mt-0.5 h-4 w-4 shrink-0 ${
-                      rt.required ? "text-[#E84855]" : "text-[#5D677A]"
+                      rt.required ? "text-[#FF5C7C]" : "text-[#8D80B2]"
                     }`}
                   />
                 )}
                 <div className="min-w-0">
-                  <div className="text-xs font-semibold text-[#E8EDF7]">{rt.name}</div>
-                  <div className="mt-0.5 text-[11px] text-[#8B95A8]">{rt.details}</div>
+                  <div className="text-xs font-semibold text-[#F6F2FF]">{rt.name}</div>
+                  <div className="mt-0.5 text-[11px] text-[#A396C6]">{rt.details}</div>
                 </div>
               </div>
               <StatusPill tone={rt.installed ? "ok" : rt.required ? "error" : "neutral"}>

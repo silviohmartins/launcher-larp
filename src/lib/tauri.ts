@@ -1,5 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import { open, save } from "@tauri-apps/plugin-dialog";
+import { devPreviewApi } from "./devPreview";
 import type {
   BuildInfo,
   CacheOverview,
@@ -18,7 +19,12 @@ import type {
   SavesOverview,
 } from "./types";
 
-export const api = {
+const useDevPreview =
+  import.meta.env.DEV &&
+  typeof window !== "undefined" &&
+  !("__TAURI_INTERNALS__" in window);
+
+const tauriApi = {
   getConfig: () => invoke<LauncherConfig>("get_config"),
   updateConfig: (config: LauncherConfig) => invoke<LauncherConfig>("update_config", { config }),
   getBuildInfo: () => invoke<BuildInfo>("get_build_info"),
@@ -92,6 +98,8 @@ export const api = {
     return typeof selected === "string" ? selected : null;
   },
 };
+
+export const api = useDevPreview ? devPreviewApi : tauriApi;
 
 export function formatBytes(bytes: number): string {
   if (bytes <= 0) return "0 B";

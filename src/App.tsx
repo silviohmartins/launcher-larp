@@ -17,7 +17,9 @@ import type {
   ReleaseInfo,
   UpdateProgressEvent,
 } from "./lib/types";
+import { TitleBar } from "./components/TitleBar";
 import { Sidebar } from "./components/Sidebar";
+import { LaunchDock } from "./components/LaunchDock";
 import { ToastStack, type ToastMessage } from "./components/Toast";
 import { DashboardPage } from "./pages/DashboardPage";
 import { SettingsPage } from "./pages/SettingsPage";
@@ -75,6 +77,11 @@ export function App() {
   const [syncRevision, setSyncRevision] = useState(0);
   const toastIdRef = useRef(1);
   const wasRunningRef = useRef(false);
+  const mainScrollRef = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    mainScrollRef.current?.scrollTo({ top: 0 });
+  }, [page]);
 
   const notify = useCallback((tone: "ok" | "error" | "info", text: string) => {
     const id = toastIdRef.current++;
@@ -138,8 +145,9 @@ export function App() {
     })();
   }, [notify, refreshHealthAndBuild]);
 
-  // Live Tauri events
+  // Live Tauri events (guarded for browser dev preview)
   useEffect(() => {
+    if (typeof window === "undefined" || !("__TAURI_INTERNALS__" in window)) return;
     let active = true;
     const unlisteners: (() => void)[] = [];
 
@@ -241,6 +249,7 @@ export function App() {
   const handleStop = async () => {
     try {
       await api.stopGame();
+      setProcessStatus(INITIAL_STATUS);
       notify("info", "Sinal de encerramento enviado ao larp.exe.");
     } catch (e) {
       notify("error", String(e));
@@ -386,122 +395,143 @@ export function App() {
 
   if (!config || !nativeSettings || !controls) {
     return (
-      <div className="flex h-screen items-center justify-center bg-[#0B0E14] font-mono text-xs text-[#8B95A8]">
-        Inicializando LARP Launcher...
+      <div className="flex h-screen flex-col bg-[#0A0816] text-[#F6F2FF]">
+        <div className="vice-rim" />
+        <div className="flex flex-1 items-center justify-center font-mono text-xs text-[#A396C6]">
+          Inicializando Grand Theft Auto VI · LARP Launcher...
+        </div>
       </div>
     );
   }
 
   return (
     <I18nProvider lang={config.uiLanguage} setLang={handleSetLang}>
-      <div className="flex h-screen w-screen overflow-hidden bg-[#0B0E14] text-[#F1F3F7]">
-        <Sidebar
-          active={page}
-          onSelect={setPage}
-          build={build}
-          processStatus={processStatus}
-          hasUpdate={hasUpdate}
-          healthErrors={healthErrors}
-        />
+      <div className="flex h-screen w-screen flex-col overflow-hidden border border-[#2C2350] bg-[#0A0816] text-[#F6F2FF]">
+        <TitleBar build={build} processStatus={processStatus} />
 
-        <main className="flex-1 overflow-y-auto px-6 py-5 lg:px-8 lg:py-6">
-          <div className="mx-auto max-w-[1160px]">
-            {page === "dashboard" && (
-              <DashboardPage
-                config={config}
-                build={build}
-                hardware={hardware}
-                health={health}
-                processStatus={processStatus}
-                lastCrash={lastCrash}
-                loadingHealth={loadingHealth}
-                onUpdateConfig={handleUpdateConfig}
-                onLaunch={handleLaunch}
-                onStop={handleStop}
-                onRefreshHealth={refreshHealthAndBuild}
-                onHealthAction={handleHealthAction}
-                onApplyRecommended={handleApplyRecommended}
-                onZipLogs={handleZipLogs}
-                onDismissCrash={() => setLastCrash(null)}
-                onNavigate={setPage}
-              />
-            )}
+        <div className="flex min-h-0 flex-1 overflow-hidden">
+          <Sidebar
+            active={page}
+            onSelect={setPage}
+            build={build}
+            hardware={hardware}
+            health={health}
+            processStatus={processStatus}
+            hasUpdate={hasUpdate}
+            healthErrors={healthErrors}
+          />
 
-            {page === "settings" && (
-              <SettingsPage
-                key={`${config.larpDir}-${syncRevision}`}
-                config={config}
-                native={nativeSettings}
-                onSaveAll={handleSaveSettingsAll}
-                onImportComplete={reloadNativeAndControls}
-                onNotify={notify}
-              />
-            )}
+          <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
+            <main ref={mainScrollRef} className="flex-1 overflow-y-auto">
+              <div key={page} className="dusk-stage-enter">
+                {page === "dashboard" ? (
+                  <DashboardPage
+                    config={config}
+                    build={build}
+                    hardware={hardware}
+                    health={health}
+                    processStatus={processStatus}
+                    lastCrash={lastCrash}
+                    loadingHealth={loadingHealth}
+                    onUpdateConfig={handleUpdateConfig}
+                    onRefreshHealth={refreshHealthAndBuild}
+                    onHealthAction={handleHealthAction}
+                    onApplyRecommended={handleApplyRecommended}
+                    onZipLogs={handleZipLogs}
+                    onDismissCrash={() => setLastCrash(null)}
+                    onNavigate={setPage}
+                  />
+                ) : (
+                  <div className="mx-auto max-w-[1220px] px-5 py-6 lg:px-7">
+                    {page === "settings" && (
+                      <SettingsPage
+                        key={`${config.larpDir}-${syncRevision}`}
+                        config={config}
+                        native={nativeSettings}
+                        onSaveAll={handleSaveSettingsAll}
+                        onImportComplete={reloadNativeAndControls}
+                        onNotify={notify}
+                      />
+                    )}
 
-            {page === "controls" && (
-              <ControlsPage
-                key={`${config.larpDir}-${syncRevision}`}
-                config={config}
-                native={nativeSettings}
-                controls={controls}
-                onSaveControlsAll={handleSaveControlsAll}
-                onNotify={notify}
-              />
-            )}
+                    {page === "controls" && (
+                      <ControlsPage
+                        key={`${config.larpDir}-${syncRevision}`}
+                        config={config}
+                        native={nativeSettings}
+                        controls={controls}
+                        onSaveControlsAll={handleSaveControlsAll}
+                        onNotify={notify}
+                      />
+                    )}
 
-            {page === "mods" && (
-              <ModsPage
-                config={config}
-                onUpdateConfig={handleUpdateConfig}
-                onNotify={notify}
-              />
-            )}
+                    {page === "mods" && (
+                      <ModsPage
+                        config={config}
+                        onUpdateConfig={handleUpdateConfig}
+                        onNotify={notify}
+                      />
+                    )}
 
-            {page === "saves" && <SavesPage onNotify={notify} />}
+                    {page === "saves" && <SavesPage onNotify={notify} />}
 
-            {page === "cache" && (
-              <CachePage
-                config={config}
-                processStatus={processStatus}
-                onUpdateConfig={handleUpdateConfig}
-                onPreloadShaders={() => handleLaunch(true)}
-                onNotify={notify}
-              />
-            )}
+                    {page === "cache" && (
+                      <CachePage
+                        config={config}
+                        processStatus={processStatus}
+                        onUpdateConfig={handleUpdateConfig}
+                        onPreloadShaders={() => handleLaunch(true)}
+                        onNotify={notify}
+                      />
+                    )}
 
-            {page === "updater" && (
-              <UpdaterPage
-                config={config}
-                build={build}
-                hardware={hardware}
-                processStatus={processStatus}
-                releases={releases}
-                updateProgress={updateProgress}
-                checking={checkingReleases}
-                onCheckReleases={handleCheckReleases}
-                onUpdateConfig={handleUpdateConfig}
-                onInstallAsset={handleInstallAsset}
-              />
-            )}
+                    {page === "updater" && (
+                      <UpdaterPage
+                        config={config}
+                        build={build}
+                        hardware={hardware}
+                        processStatus={processStatus}
+                        releases={releases}
+                        updateProgress={updateProgress}
+                        checking={checkingReleases}
+                        onCheckReleases={handleCheckReleases}
+                        onUpdateConfig={handleUpdateConfig}
+                        onInstallAsset={handleInstallAsset}
+                      />
+                    )}
 
-            {page === "diagnostics" && (
-              <DiagnosticsPage
-                config={config}
-                hardware={hardware}
-                processStatus={processStatus}
-                logs={logs}
-                lastCrash={lastCrash}
-                onUpdateConfig={handleUpdateConfig}
-                onClearLogs={() => setLogs([])}
-                onReloadDiskLog={handleReloadDiskLog}
-                onZipLogs={handleZipLogs}
-                onApplyNvProfile={handleApplyNvProfile}
-                onHealthAction={handleHealthAction}
-                onDismissCrash={() => setLastCrash(null)}
-              />
-            )}
+                    {page === "diagnostics" && (
+                      <DiagnosticsPage
+                        config={config}
+                        hardware={hardware}
+                        processStatus={processStatus}
+                        logs={logs}
+                        lastCrash={lastCrash}
+                        onUpdateConfig={handleUpdateConfig}
+                        onClearLogs={() => setLogs([])}
+                        onReloadDiskLog={handleReloadDiskLog}
+                        onZipLogs={handleZipLogs}
+                        onApplyNvProfile={handleApplyNvProfile}
+                        onHealthAction={handleHealthAction}
+                        onDismissCrash={() => setLastCrash(null)}
+                      />
+                    )}
+                  </div>
+                )}
+              </div>
+            </main>
+
+            <LaunchDock
+              config={config}
+              health={health}
+              processStatus={processStatus}
+              onUpdateConfig={handleUpdateConfig}
+              onLaunch={handleLaunch}
+              onStop={handleStop}
+              onNavigate={setPage}
+            />
           </div>
-        </main>
+        </div>
 
         <ToastStack
           toasts={toasts}

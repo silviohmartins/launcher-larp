@@ -11,7 +11,7 @@ import {
 import { useI18n } from "../i18n";
 import { api, formatBytes } from "../lib/tauri";
 import type { CacheOverview, LauncherConfig, ProcessStatus } from "../lib/types";
-import { PathField, SectionCard, SelectField, StatusPill } from "../components/Field";
+import { PageHeader, PathField, SectionCard, SelectField, StatusPill } from "../components/Field";
 
 export function CachePage({
   config,
@@ -116,7 +116,10 @@ export function CachePage({
   const saveCustomPipelinesDir = async () => {
     try {
       await onUpdateConfig({ ...config, pipelineCacheDir: customPipelinesDir.trim() });
-      onNotify("ok", "Pasta de Pipeline Cache atualizada (copie os arquivos existentes se quiser evitar recompilação).");
+      onNotify(
+        "ok",
+        "Pasta de Pipeline Cache atualizada (copie os arquivos existentes se quiser evitar recompilação)."
+      );
     } catch (e) {
       onNotify("error", String(e));
     }
@@ -124,52 +127,59 @@ export function CachePage({
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="font-display text-xl font-bold text-[#F1F3F7]">{t("cache.title")}</h2>
-          <p className="text-xs text-[#8B95A8]">{t("cache.subtitle")}</p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <button
-            type="button"
-            disabled={processStatus.running}
-            onClick={onPreloadShaders}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-[#F06449] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#FF765B] disabled:opacity-40"
-          >
-            <Flame className="h-3.5 w-3.5" />
-            {t("cache.preloadBtn")}
-          </button>
-          <button
-            type="button"
-            onClick={load}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-white/[0.1] bg-[#182030] px-3 py-2 text-xs text-[#CFD6E3] hover:bg-[#222D42]"
-          >
-            <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
-          </button>
-        </div>
-      </div>
+      <PageHeader
+        title={t("cache.title")}
+        subtitle={t("cache.subtitle")}
+        action={
+          <>
+            <button
+              type="button"
+              disabled={processStatus.running}
+              onClick={onPreloadShaders}
+              className="dusk-btn-primary inline-flex h-9 items-center gap-1.5 rounded-lg px-3.5 text-xs font-semibold"
+            >
+              <Flame className="h-3.5 w-3.5" />
+              {t("cache.preloadBtn")}
+            </button>
+            <button
+              type="button"
+              onClick={load}
+              aria-label={t("common.refresh")}
+              className="dusk-btn-secondary inline-flex h-9 w-9 items-center justify-center rounded-lg"
+            >
+              <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
+            </button>
+          </>
+        }
+      />
 
-      {/* Summary metrics */}
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+      {/* Unified hairline-divided storage strip (single surface, no 5 micro-boxes) */}
+      <section className="dusk-surface grid grid-cols-2 divide-y divide-[var(--border-subtle)] lg:grid-cols-5 lg:divide-x lg:divide-y-0">
         {[
-          ["Total em Cache", formatBytes(data?.totalSizeBytes ?? 0), "#F06449"],
-          ["Pipelines (Blobs)", formatBytes(data?.pipelinesSizeBytes ?? 0), "#2EC4B6"],
-          ["Shaders DXIL", formatBytes(data?.shadersSizeBytes ?? 0), "#F4B942"],
-          ["Images / DStorage", formatBytes((data?.imagesSizeBytes ?? 0) + (data?.dstorageSizeBytes ?? 0)), "#8B95A8"],
+          ["Total em Cache", formatBytes(data?.totalSizeBytes ?? 0), "#FF8CC7"],
+          ["Pipelines (Blobs)", formatBytes(data?.pipelinesSizeBytes ?? 0), "#4CE4F2"],
+          ["Shaders DXIL", formatBytes(data?.shadersSizeBytes ?? 0), "#FFBE55"],
+          [
+            "Images / DStorage",
+            formatBytes((data?.imagesSizeBytes ?? 0) + (data?.dstorageSizeBytes ?? 0)),
+            "#CBC2E3",
+          ],
           [
             "Hot Drawn PSOs",
-            data?.hasDrawnPipelines ? `${data.drawnPipelinesCount.toLocaleString()} PSOs` : "Ainda não gerado",
-            "#2EC4B6",
+            data?.hasDrawnPipelines
+              ? `${data.drawnPipelinesCount.toLocaleString()} PSOs`
+              : "Ainda não gerado",
+            "#3CE398",
           ],
         ].map(([label, val, color]) => (
-          <div key={label} className="panel-card p-3.5">
-            <div className="text-[11px] text-[#7D879B]">{label}</div>
-            <div className="mt-1 font-mono text-sm font-bold" style={{ color }}>
+          <div key={label} className="px-4 py-3.5">
+            <div className="text-[11px] font-medium text-[#A396C6]">{label}</div>
+            <div className="tabular-nums mt-1 font-mono text-[15px] font-bold" style={{ color }}>
               {val}
             </div>
           </div>
         ))}
-      </div>
+      </section>
 
       {/* Custom pipeline cache dir + Defender exclusion */}
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
@@ -180,7 +190,7 @@ export function CachePage({
         >
           <div className="space-y-3">
             <PathField
-              label="Caminho do Pipeline Cache (vazio = padrão Larp\\cache\\pipelines)"
+              label="Caminho do Pipeline Cache (vazio = padrão Larp\cache\pipelines)"
               value={customPipelinesDir}
               placeholder="vazio = padrão"
               onChange={setCustomPipelinesDir}
@@ -194,18 +204,18 @@ export function CachePage({
               <button
                 type="button"
                 onClick={saveCustomPipelinesDir}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-[#1A2233] border border-white/[0.12] px-3.5 py-1.5 text-xs font-semibold text-white hover:border-[#F06449]/50"
+                className="dusk-btn-secondary inline-flex h-8 items-center gap-1.5 rounded-lg px-3.5 text-xs font-semibold"
               >
-                <Save className="h-3.5 w-3.5 text-[#F06449]" />
+                <Save className="h-3.5 w-3.5 text-[#FF8CC7]" />
                 Aplicar pasta
               </button>
               {data && (
                 <button
                   type="button"
                   onClick={() => api.openPath(data.cacheDir, false)}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-white/[0.08] bg-[#121722] px-3 py-1.5 text-xs text-[#9BA5B8] hover:text-white"
+                  className="dusk-btn-secondary inline-flex h-8 items-center gap-1.5 rounded-lg px-3 text-xs font-medium"
                 >
-                  <FolderOpen className="h-3.5 w-3.5" />
+                  <FolderOpen className="h-3.5 w-3.5 text-[#4CE4F2]" />
                   Abrir cache\
                 </button>
               )}
@@ -218,10 +228,10 @@ export function CachePage({
           subtitle="Evita escaneamento em tempo real dos ~75.000 arquivos .blob durante a 1ª compilação."
           className="lg:col-span-5"
         >
-          <div className="space-y-3">
-            <div className="flex items-center justify-between rounded-lg border border-white/[0.06] bg-[#0F141E] p-3">
-              <span className="flex items-center gap-2 text-xs text-[#CFD6E3]">
-                <Shield className="h-4 w-4 text-[#2EC4B6]" />
+          <div className="space-y-3.5">
+            <div className="flex items-center justify-between border-b border-[var(--border-subtle)] pb-3">
+              <span className="flex items-center gap-2 text-xs font-medium text-[#D6CEEC]">
+                <Shield className="h-4 w-4 text-[#4CE4F2]" />
                 Status Defender
               </span>
               {data?.defenderExcluded === true ? (
@@ -236,14 +246,14 @@ export function CachePage({
               <button
                 type="button"
                 onClick={() => handleDefender(true)}
-                className="rounded-lg border border-[#2EC4B6]/40 bg-[#2EC4B6]/10 py-2 text-xs font-semibold text-[#2EC4B6] hover:bg-[#2EC4B6]/20"
+                className="h-9 rounded-lg border border-[#3CE398]/40 bg-[#3CE398]/12 text-xs font-semibold text-[#64F0B1] transition hover:bg-[#3CE398]/20"
               >
                 Adicionar (Admin)
               </button>
               <button
                 type="button"
                 onClick={() => handleDefender(false)}
-                className="rounded-lg border border-white/[0.1] bg-[#182030] py-2 text-xs font-medium text-[#CFD6E3] hover:bg-[#232D42]"
+                className="dusk-btn-secondary h-9 rounded-lg text-xs font-medium"
               >
                 Remover (Admin)
               </button>
@@ -277,7 +287,7 @@ export function CachePage({
                 ]}
               />
             </div>
-            <div className="rounded-lg border border-white/[0.06] bg-[#0F141E] px-3 py-2 font-mono text-xs text-[#CFD6E3]">
+            <div className="tabular-nums flex h-9 items-center font-mono text-xs text-[#CBC2E3]">
               {data && data.warmManifestCount > 0
                 ? `${data.warmManifestCount} arquivo(s) · ${formatBytes(data.warmManifestBytes)}`
                 : "Ainda não gerado"}
@@ -287,7 +297,7 @@ export function CachePage({
             type="button"
             disabled={processStatus.running || !data || data.warmManifestCount === 0}
             onClick={handleClearWarmManifest}
-            className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#F4B942]/35 bg-[#F4B942]/10 px-3.5 text-xs font-semibold text-[#F4B942] hover:bg-[#F4B942]/20 disabled:opacity-40"
+            className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#FFBE55]/40 bg-[#FFBE55]/12 px-3.5 text-xs font-semibold text-[#FFD182] transition hover:bg-[#FFBE55]/20 disabled:opacity-40"
           >
             <Trash2 className="h-3.5 w-3.5" />
             Resetar Warm Manifest
@@ -304,7 +314,7 @@ export function CachePage({
             <button
               type="button"
               onClick={() => handleClear(false)}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-[#F4B942]/35 bg-[#F4B942]/10 px-3 py-1.5 text-xs font-semibold text-[#F4B942] hover:bg-[#F4B942]/20"
+              className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[#FFBE55]/40 bg-[#FFBE55]/12 px-3 text-xs font-semibold text-[#FFD182] transition hover:bg-[#FFBE55]/20"
             >
               <Trash2 className="h-3.5 w-3.5" />
               {t("cache.clearPipelines")}
@@ -312,7 +322,7 @@ export function CachePage({
             <button
               type="button"
               onClick={() => handleClear(true)}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-[#E84855]/35 bg-[#E84855]/10 px-3 py-1.5 text-xs font-semibold text-[#FF8B94] hover:bg-[#E84855]/20"
+              className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[#FF5C7C]/45 bg-[#FF5C7C]/12 px-3 text-xs font-semibold text-[#FF99AE] transition hover:bg-[#FF5C7C]/20"
             >
               <Trash2 className="h-3.5 w-3.5" />
               {t("cache.clearAll")}
@@ -321,32 +331,33 @@ export function CachePage({
         }
       >
         {!data || data.blobFolders.length === 0 ? (
-          <div className="flex flex-col items-center py-6 text-center text-xs text-[#7D879B]">
-            <HardDrive className="mb-2 h-6 w-6 text-[#586276]" />
+          <div className="flex flex-col items-center py-6 text-center text-xs text-[#A396C6]">
+            <HardDrive className="mb-2 h-6 w-6 text-[#7E70A8]" />
             Nenhuma pasta de blobs compilados encontrada ainda.
           </div>
         ) : (
-          <div className="space-y-2">
+          <div className="divide-y divide-[var(--border-subtle)]">
             {data.blobFolders.map((bf) => (
               <div
                 key={bf.name}
-                className="flex items-center justify-between gap-3 rounded-lg border border-white/[0.06] bg-[#0F141E]/85 px-3.5 py-2.5"
+                className="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"
               >
                 <div className="min-w-0">
                   <div className="flex items-center gap-2">
-                    <span className="truncate font-mono text-xs font-semibold text-[#F1F3F7]">
+                    <span className="truncate font-mono text-xs font-semibold text-[#FAF7FF]">
                       {bf.name}
                     </span>
                     {bf.isLegacy && <StatusPill tone="warn">Legado (&lt; v1.1.7)</StatusPill>}
                   </div>
-                  <div className="mt-0.5 font-mono text-[11px] text-[#7D879B]">
-                    {formatBytes(bf.sizeBytes)} · {bf.fileCount.toLocaleString()} arquivos · {bf.modifiedAt}
+                  <div className="tabular-nums mt-0.5 font-mono text-[11px] text-[#A396C6]">
+                    {formatBytes(bf.sizeBytes)} · {bf.fileCount.toLocaleString()} arquivos ·{" "}
+                    {bf.modifiedAt}
                   </div>
                 </div>
                 <button
                   type="button"
                   onClick={() => handleDeleteBlob(bf.name)}
-                  className="inline-flex items-center gap-1 rounded-lg border border-white/[0.1] bg-[#182030] px-2.5 py-1.5 text-xs text-[#CFD6E3] hover:border-[#E84855]/45 hover:text-[#FF8B94]"
+                  className="dusk-btn-secondary inline-flex h-8 items-center gap-1 rounded-lg px-2.5 text-xs font-medium hover:border-[#FF5C7C]/50 hover:text-[#FF99AE]"
                 >
                   <Trash2 className="h-3.5 w-3.5" />
                   Apagar

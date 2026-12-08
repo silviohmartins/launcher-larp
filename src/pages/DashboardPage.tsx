@@ -1,7 +1,4 @@
 import {
-  Play,
-  Square,
-  Flame,
   RefreshCw,
   CheckCircle2,
   AlertTriangle,
@@ -12,21 +9,31 @@ import {
   MemoryStick,
   Sparkles,
   Keyboard,
-  Gamepad2,
+  Sliders,
 } from "lucide-react";
+import gtaBanner from "../assets/gta6-banner.png";
+import gtaLogo from "../assets/gta6-logo.png";
 import { useI18n } from "../i18n";
 import { api } from "../lib/tauri";
 import type {
   BuildInfo,
   CrashDiagnosis,
   HardwareInfo,
+  HealthCheckItem,
   HealthReport,
   LauncherConfig,
   PageId,
   ProcessStatus,
 } from "../lib/types";
-import { PathField, SectionCard, StatusPill, ToggleRow } from "../components/Field";
+import { PathField, SectionCard, StatusPill } from "../components/Field";
 import { CrashBanner } from "../components/CrashBanner";
+
+const HEALTH_SEVERITY_ORDER: Record<HealthCheckItem["status"], number> = {
+  error: 0,
+  warn: 1,
+  info: 2,
+  ok: 3,
+};
 
 export function DashboardPage({
   config,
@@ -37,8 +44,6 @@ export function DashboardPage({
   lastCrash,
   loadingHealth,
   onUpdateConfig,
-  onLaunch,
-  onStop,
   onRefreshHealth,
   onHealthAction,
   onApplyRecommended,
@@ -54,8 +59,6 @@ export function DashboardPage({
   lastCrash: CrashDiagnosis | null;
   loadingHealth: boolean;
   onUpdateConfig: (next: LauncherConfig) => void;
-  onLaunch: (preload: boolean) => void;
-  onStop: () => void;
   onRefreshHealth: () => void;
   onHealthAction: (action: string) => void;
   onApplyRecommended: () => void;
@@ -78,416 +81,348 @@ export function DashboardPage({
   const primaryGpu = hardware?.primaryGpu;
   const vramGb = primaryGpu && primaryGpu.vramMb > 0 ? (primaryGpu.vramMb / 1024).toFixed(1) : "?";
   const ramGb = hardware ? (hardware.totalRamMb / 1024).toFixed(0) : "?";
+  const okCount = health?.items.filter((i) => i.status === "ok").length ?? 0;
+  const totalChecks = health?.items.length ?? 0;
+
+  // Surface errors and actionable warnings at the top of Pre-Flight Health Check
+  const sortedHealthItems = health
+    ? [...health.items].sort(
+        (a, b) => HEALTH_SEVERITY_ORDER[a.status] - HEALTH_SEVERITY_ORDER[b.status]
+      )
+    : [];
 
   return (
-    <div className="space-y-5">
-      {/* SIGNATURE ELEMENT: Telemetry Launch Cockpit Dock */}
-      <div className="cockpit-hero relative overflow-hidden rounded-2xl border border-white/[0.09] p-6">
-        <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
-          <div className="space-y-2.5">
-            <div className="flex flex-wrap items-center gap-2">
-              <StatusPill tone={build.larpExeExists ? "ok" : "error"}>
-                {build.version || "NO BUILD"} · {build.branch || build.channel || "—"}
-              </StatusPill>
-              {build.shaderReplaceCount > 0 && (
-                <StatusPill tone="neutral">{build.shaderReplaceCount} .dxil</StatusPill>
-              )}
-              {hardware?.nvShaderHeapMb != null && primaryGpu?.vendor === "nvidia" && (
-                <StatusPill tone={hardware.nvShaderHeapMb >= 1024 ? "ok" : "warn"}>
-                  Heap {hardware.nvShaderHeapMb} MiB
-                </StatusPill>
-              )}
+    <div>
+      {/* Panoramic Ocean Drive Dusk Hero Stage (gta6-banner.png unobstructed on right) */}
+      <section className="vice-hero-stage h-[186px] border-b border-[var(--border-subtle)] xl:h-[204px]">
+        <img
+          src={gtaBanner}
+          alt="Vice City twilight coastal skyline"
+          className="pointer-events-none absolute inset-0 h-full w-full object-cover object-[78%_bottom] select-none"
+        />
+        <div className="vice-hero-scrim-h pointer-events-none absolute inset-0" />
+        <div className="vice-hero-scrim-v pointer-events-none absolute inset-0" />
+
+        <div className="relative z-10 mx-auto flex h-full max-w-[1220px] flex-col justify-between px-5 py-4 lg:px-7">
+          {/* Top bar over sky: official emblem + title on left, readiness pill on top-right */}
+          <div className="flex items-start justify-between gap-4">
+            <div className="flex items-center gap-4">
+              <img
+                src={gtaLogo}
+                alt="Grand Theft Auto VI logo"
+                className="pointer-events-none h-[72px] w-auto shrink-0 object-contain drop-shadow-[0_10px_22px_rgba(0,0,0,0.75)] select-none xl:h-[78px]"
+              />
+              <div className="min-w-0">
+                <h1 className="font-display text-[40px] leading-[0.94] font-extrabold tracking-[0.02em] text-white uppercase drop-shadow-[0_4px_14px_rgba(0,0,0,0.7)] xl:text-[44px]">
+                  {t("app.name")}
+                </h1>
+                <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                  <StatusPill tone={build.larpExeExists ? "info" : "error"}>
+                    {build.version || "NO BUILD"} · {build.branch || build.channel || "—"}
+                  </StatusPill>
+                  {build.shaderReplaceCount > 0 && (
+                    <StatusPill tone="neutral">{build.shaderReplaceCount} .dxil</StatusPill>
+                  )}
+                  {hardware?.nvShaderHeapMb != null && primaryGpu?.vendor === "nvidia" && (
+                    <StatusPill tone={hardware.nvShaderHeapMb >= 1024 ? "ok" : "warn"}>
+                      Heap {hardware.nvShaderHeapMb} MiB
+                    </StatusPill>
+                  )}
+                </div>
+              </div>
             </div>
 
-            <div>
-              <h1 className="font-display text-2xl font-bold tracking-tight text-[#F1F3F7]">
+            {/* Floating readiness badge pinned to top-right sky so skyline & car stay clear below */}
+            <div className="hidden shrink-0 items-center gap-2 rounded-full border border-white/15 bg-[#0D0A1B]/80 px-3.5 py-1.5 backdrop-blur-md sm:inline-flex">
+              <span
+                className={`h-2 w-2 rounded-full ${
+                  processStatus.running
+                    ? "animate-pulse bg-[#FF6BB5]"
+                    : health?.readyToLaunch
+                    ? "bg-[#3CE398]"
+                    : "bg-[#FF5C7C]"
+                }`}
+              />
+              <span className="font-mono text-[11px] font-semibold text-[#F6F2FF]">
                 {processStatus.running
                   ? processStatus.shaderDone
                     ? t("dash.shadersReady")
-                    : t("dash.shadersCompiling")
+                    : t("dash.launching")
                   : health?.readyToLaunch
                   ? t("dash.idleReady")
                   : t("dash.idleBlocked")}
-              </h1>
-              <p className="mt-1 text-xs text-[#9AA5B8]">
-                {processStatus.running
-                  ? processStatus.statusLine
-                  : `${t("dash.totalLaunches")}: ${config.totalLaunches}${
-                      config.lastPlayedAt ? ` · ${t("dash.lastPlayed")}: ${config.lastPlayedAt}` : ""
-                    }`}
-              </p>
+              </span>
             </div>
+          </div>
 
-            {/* Live shader progress bar when running */}
-            {processStatus.running && (
-              <div className="max-w-lg pt-1">
-                <div className="mb-1 flex items-center justify-between font-mono text-[11px] text-[#C5CEDF]">
-                  <span>
-                    {processStatus.mode === "preloading"
-                      ? "LARP_PRELOAD=1"
-                      : `PID ${processStatus.pid}`}
-                  </span>
-                  <span>
-                    {processStatus.shaderDone
-                      ? "100%"
-                      : processStatus.shaderPercent !== null
-                      ? `${processStatus.shaderPercent.toFixed(0)}%`
-                      : "..."}
-                  </span>
-                </div>
-                <div className="h-2 overflow-hidden rounded-full bg-white/10">
-                  <div
-                    className={`h-full rounded-full transition-all duration-300 ${
-                      processStatus.shaderDone ? "bg-[#2EC4B6]" : "bg-[#F06449]"
-                    }`}
-                    style={{
-                      width: `${Math.max(4, Math.min(100, processStatus.shaderPercent ?? 8))}%`,
-                    }}
-                  />
-                </div>
+          {/* Bottom horizon telemetry caption */}
+          <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-[#DDD4F5]">
+            <p className="truncate drop-shadow-[0_2px_6px_rgba(0,0,0,0.85)]">
+              {processStatus.running
+                ? processStatus.statusLine || t("dash.shadersCompiling")
+                : `${t("dash.totalLaunches")}: ${config.totalLaunches}${
+                    config.lastPlayedAt ? ` · ${t("dash.lastPlayed")}: ${config.lastPlayedAt}` : ""
+                  } · ${
+                    config.consoleProfile === "series-x"
+                      ? "Series X (4K)"
+                      : "Series S (1080p)"
+                  }`}
+            </p>
+            <span className="hidden font-mono text-[11px] text-[#E6DCF8]/90 drop-shadow-[0_2px_6px_rgba(0,0,0,0.9)] md:inline">
+              {t("app.layerTag")}
+            </span>
+          </div>
+        </div>
+      </section>
+
+      {/* Main 2-column operational workspace */}
+      <div className="mx-auto max-w-[1220px] space-y-4 px-5 py-4 lg:px-7">
+        {lastCrash && (
+          <CrashBanner
+            crash={lastCrash}
+            onAction={onHealthAction}
+            onZipLogs={onZipLogs}
+            onDismiss={onDismissCrash}
+          />
+        )}
+
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+          {/* Left: Paths + Severity-sorted Pre-Flight Health Check */}
+          <div className="space-y-4 lg:col-span-7">
+            <SectionCard title={t("dash.paths")} subtitle={t("dash.pathsSub")} compact>
+              <div className="space-y-2.5">
+                <PathField
+                  label={t("dash.larpFolder")}
+                  value={config.larpDir}
+                  placeholder="D:\...\Larp"
+                  browseLabel={t("common.browse")}
+                  openLabel={t("common.openExplorer")}
+                  onChange={(val) => onUpdateConfig({ ...config, larpDir: val })}
+                  onPick={pickLarpDir}
+                  onOpen={() => api.openPath(config.larpDir, false)}
+                />
+                <PathField
+                  label={t("dash.gameFolder")}
+                  value={config.gameDir}
+                  placeholder={t("dash.gamePlaceholder")}
+                  browseLabel={t("common.browse")}
+                  openLabel={t("common.openExplorer")}
+                  onChange={(val) => onUpdateConfig({ ...config, gameDir: val })}
+                  onPick={pickGameDir}
+                  onOpen={() => api.openPath(config.gameDir, false)}
+                />
               </div>
-            )}
-          </div>
+            </SectionCard>
 
-          {/* Launch & Preload CTA cluster */}
-          <div className="flex flex-wrap items-center gap-2.5">
-            {!processStatus.running ? (
-              <>
-                <button
-                  type="button"
-                  disabled={!health?.readyToLaunch}
-                  onClick={() => onLaunch(false)}
-                  className="launch-cta flex h-12 items-center gap-2.5 rounded-xl px-7 font-display text-[15px] font-bold tracking-wide text-white transition"
-                >
-                  <Play className="h-4 w-4 fill-current" />
-                  {t("dash.launch")}
-                </button>
-                <button
-                  type="button"
-                  disabled={!health?.readyToLaunch}
-                  onClick={() => onLaunch(true)}
-                  title="Executa com LARP_PRELOAD=1: compila pipelines pendentes e fecha automaticamente."
-                  className="flex h-12 items-center gap-2 rounded-xl border border-white/[0.12] bg-[#161E2C]/90 px-4 text-xs font-semibold text-[#DCE3F0] transition hover:border-white/[0.22] hover:bg-[#1E283A] disabled:opacity-40"
-                >
-                  <Flame className="h-4 w-4 text-[#F4B942]" />
-                  {t("dash.preload")}
-                </button>
-              </>
-            ) : (
-              <>
-                <button
-                  type="button"
-                  onClick={() => onNavigate("diagnostics")}
-                  className="flex h-12 items-center gap-2 rounded-xl border border-white/[0.12] bg-[#161E2C] px-4 text-xs font-semibold text-[#F1F3F7] transition hover:bg-[#1E283A]"
-                >
-                  Ver Log ao Vivo
-                </button>
-                <button
-                  type="button"
-                  onClick={onStop}
-                  className="flex h-12 items-center gap-2 rounded-xl border border-[#E84855]/45 bg-[#E84855]/20 px-5 text-xs font-semibold text-[#FF8B94] transition hover:bg-[#E84855]/30"
-                >
-                  <Square className="h-3.5 w-3.5 fill-current" />
-                  {t("dash.stop")}
-                </button>
-              </>
-            )}
-          </div>
-        </div>
-
-        {/* Quick profile selectors strip inside cockpit */}
-        <div className="mt-5 grid grid-cols-1 gap-3 border-t border-white/[0.07] pt-4 md:grid-cols-3">
-          {/* Console profile */}
-          <div className="space-y-1.5">
-            <span className="text-[11px] font-medium tracking-wide text-[#8B95A8] uppercase">
-              {t("dash.consoleProfile")}
-            </span>
-            <div className="grid grid-cols-2 gap-1.5 rounded-lg bg-[#0B0E14]/70 p-1">
-              {(["series-x", "series-s"] as const).map((mode) => (
-                <button
-                  key={mode}
-                  type="button"
-                  onClick={() => onUpdateConfig({ ...config, consoleProfile: mode })}
-                  className={`rounded-md py-1.5 font-mono text-xs font-semibold transition ${
-                    config.consoleProfile === mode
-                      ? "bg-[#1F2838] text-[#F1F3F7] shadow ring-1 ring-[#F06449]/40"
-                      : "text-[#7B8599] hover:text-[#CBD3E1]"
-                  }`}
-                >
-                  {mode === "series-x" ? "Series X (4K)" : "Series S (1080p)"}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {/* Input preset */}
-          <div className="space-y-1.5">
-            <span className="text-[11px] font-medium tracking-wide text-[#8B95A8] uppercase">
-              {t("dash.inputPreset")}
-            </span>
-            <div className="grid grid-cols-4 gap-1 rounded-lg bg-[#0B0E14]/70 p-1">
-              {(
-                [
-                  ["auto", "Auto"],
-                  ["kbm", "KB+M"],
-                  ["xbox", "Xbox"],
-                  ["playstation", "PS5"],
-                ] as const
-              ).map(([id, label]) => (
-                <button
-                  key={id}
-                  type="button"
-                  onClick={() => onUpdateConfig({ ...config, inputPreset: id })}
-                  className={`rounded-md py-1.5 font-mono text-[11px] font-semibold transition ${
-                    config.inputPreset === id
-                      ? "bg-[#1F2838] text-[#F1F3F7] shadow ring-1 ring-[#2EC4B6]/40"
-                      : "text-[#7B8599] hover:text-[#CBD3E1]"
-                  }`}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {/* Skip Intro quick toggle */}
-          <div className="flex items-end">
-            <div className="w-full">
-              <ToggleRow
-                label={t("dash.skipIntro")}
-                checked={config.skipIntroArg}
-                onChange={(v) => onUpdateConfig({ ...config, skipIntroArg: v })}
-              />
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Post-crash diagnosis banner if last run crashed */}
-      {lastCrash && (
-        <CrashBanner
-          crash={lastCrash}
-          onAction={onHealthAction}
-          onZipLogs={onZipLogs}
-          onDismiss={onDismissCrash}
-        />
-      )}
-
-      {/* Main 2-column grid */}
-      <div className="grid grid-cols-1 gap-5 xl:grid-cols-12">
-        {/* Left: Health Check + Paths */}
-        <div className="space-y-5 xl:col-span-7">
-          <SectionCard
-            title={t("dash.paths")}
-            subtitle="Sincronizado automaticamente com game-dir.txt e options.ini"
-          >
-            <div className="space-y-3">
-              <PathField
-                label={t("dash.larpFolder")}
-                value={config.larpDir}
-                placeholder="D:\...\Larp"
-                browseLabel={t("common.browse")}
-                onChange={(val) => onUpdateConfig({ ...config, larpDir: val })}
-                onPick={pickLarpDir}
-                onOpen={() => api.openPath(config.larpDir, false)}
-              />
-              <PathField
-                label={t("dash.gameFolder")}
-                value={config.gameDir}
-                placeholder="Selecione a pasta contendo game_scarlett_master.exe"
-                browseLabel={t("common.browse")}
-                onChange={(val) => onUpdateConfig({ ...config, gameDir: val })}
-                onPick={pickGameDir}
-                onOpen={() => api.openPath(config.gameDir, false)}
-              />
-            </div>
-          </SectionCard>
-
-          <SectionCard
-            title={t("dash.healthTitle")}
-            action={
-              <button
-                type="button"
-                onClick={onRefreshHealth}
-                disabled={loadingHealth}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-white/[0.09] bg-[#1A2130] px-2.5 py-1.5 text-xs font-medium text-[#CFD6E3] transition hover:bg-[#232C3F]"
-              >
-                <RefreshCw className={`h-3.5 w-3.5 ${loadingHealth ? "animate-spin" : ""}`} />
-                {t("common.refresh")}
-              </button>
-            }
-          >
-            <div className="space-y-2">
+            <SectionCard
+              title={t("dash.healthTitle")}
+              compact
+              action={
+                <div className="flex items-center gap-2">
+                  {totalChecks > 0 && (
+                    <span className="tabular-nums font-mono text-[11px] text-[#A396C6]">
+                      {okCount}/{totalChecks} OK
+                    </span>
+                  )}
+                  <button
+                    type="button"
+                    onClick={onRefreshHealth}
+                    disabled={loadingHealth}
+                    className="dusk-btn-secondary inline-flex h-7 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium"
+                  >
+                    <RefreshCw className={`h-3.5 w-3.5 ${loadingHealth ? "animate-spin" : ""}`} />
+                    {t("common.refresh")}
+                  </button>
+                </div>
+              }
+            >
               {!health ? (
-                <div className="py-4 text-center text-xs text-[#7D879B]">{t("common.loading")}</div>
+                <div className="py-5 text-center text-xs text-[#A396C6]">{t("common.loading")}</div>
               ) : (
-                health.items.map((item) => {
-                  const Icon =
-                    item.status === "ok"
-                      ? CheckCircle2
-                      : item.status === "error"
-                      ? XCircle
-                      : item.status === "warn"
-                      ? AlertTriangle
-                      : Info;
-                  const iconColor =
-                    item.status === "ok"
-                      ? "text-[#2EC4B6]"
-                      : item.status === "error"
-                      ? "text-[#E84855]"
-                      : item.status === "warn"
-                      ? "text-[#F4B942]"
-                      : "text-sky-400";
-                  return (
-                    <div
-                      key={item.id}
-                      className="flex items-start justify-between gap-3 rounded-lg border border-white/[0.05] bg-[#0F141E]/80 px-3.5 py-2.5"
-                    >
-                      <div className="flex items-start gap-2.5 min-w-0">
-                        <Icon className={`mt-0.5 h-4 w-4 shrink-0 ${iconColor}`} />
-                        <div className="min-w-0">
-                          <div className="text-xs font-semibold text-[#E8EDF7]">
-                            {t(item.titleKey)}
-                          </div>
-                          <div className="mt-0.5 break-words text-[11.5px] text-[#8B95A8]">
-                            {item.detail}
+                <div className="divide-y divide-[var(--border-subtle)]">
+                  {sortedHealthItems.map((item) => {
+                    const Icon =
+                      item.status === "ok"
+                        ? CheckCircle2
+                        : item.status === "error"
+                        ? XCircle
+                        : item.status === "warn"
+                        ? AlertTriangle
+                        : Info;
+                    const iconColor =
+                      item.status === "ok"
+                        ? "text-[#3CE398]"
+                        : item.status === "error"
+                        ? "text-[#FF5C7C]"
+                        : item.status === "warn"
+                        ? "text-[#FFBE55]"
+                        : "text-[#4CE4F2]";
+                    return (
+                      <div
+                        key={item.id}
+                        className="flex items-start justify-between gap-3 py-2 first:pt-0 last:pb-0"
+                      >
+                        <div className="flex min-w-0 items-start gap-2.5">
+                          <Icon className={`mt-0.5 h-4 w-4 shrink-0 ${iconColor}`} />
+                          <div className="min-w-0">
+                            <div className="text-[12.5px] font-semibold text-[#F6F2FF]">
+                              {t(item.titleKey)}
+                            </div>
+                            <div className="mt-0.5 break-words text-[11px] text-[#A396C6]">
+                              {item.detail}
+                            </div>
                           </div>
                         </div>
+                        {item.action && (
+                          <button
+                            type="button"
+                            onClick={() => onHealthAction(item.action!)}
+                            className="dusk-btn-secondary shrink-0 rounded-md px-2.5 py-1 text-[11px] font-semibold"
+                          >
+                            {t("common.apply")}
+                          </button>
+                        )}
                       </div>
-                      {item.action && (
-                        <button
-                          type="button"
-                          onClick={() => onHealthAction(item.action!)}
-                          className="shrink-0 rounded-md border border-white/[0.12] bg-[#1A2233] px-2.5 py-1 text-[11px] font-semibold text-[#F1F3F7] transition hover:border-[#F06449]/50 hover:bg-[#232D42]"
-                        >
-                          {t("common.apply")}
-                        </button>
-                      )}
-                    </div>
-                  );
-                })
+                    );
+                  })}
+                </div>
               )}
-            </div>
-          </SectionCard>
-        </div>
+            </SectionCard>
+          </div>
 
-        {/* Right: Hardware Telemetry + Quick GPU Preset + In-Game Hotkeys */}
-        <div className="space-y-5 xl:col-span-5">
-          <SectionCard
-            title={t("dash.hardwareTitle")}
-            action={
-              health && (
-                <button
-                  type="button"
-                  onClick={onApplyRecommended}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-[#2EC4B6]/35 bg-[#2EC4B6]/10 px-2.5 py-1.5 text-[11px] font-semibold text-[#2EC4B6] transition hover:bg-[#2EC4B6]/20"
-                >
-                  <Sparkles className="h-3.5 w-3.5" />
-                  {t("dash.applyRecommended")}
-                </button>
-              )
-            }
-          >
-            <div className="space-y-2.5">
-              <div className="flex items-center gap-3 rounded-lg border border-white/[0.05] bg-[#0F141E]/80 p-3">
-                <Monitor className="h-4 w-4 shrink-0 text-[#F06449]" />
-                <div className="min-w-0 flex-1">
-                  <div className="text-[11px] text-[#7F8A9E]">GPU Principal</div>
-                  <div className="truncate font-mono text-xs font-semibold text-[#F1F3F7]">
-                    {primaryGpu ? primaryGpu.name : "Detectando..."}
+          {/* Right: Hairline Hardware Telemetry Ledger + In-Game Hotkeys */}
+          <div className="space-y-4 lg:col-span-5">
+            <SectionCard
+              title={t("dash.hardwareTitle")}
+              compact
+              action={
+                health && (
+                  <button
+                    type="button"
+                    onClick={onApplyRecommended}
+                    title={t("dash.applyRecommendedHint")}
+                    className="inline-flex h-7 shrink-0 items-center gap-1.5 rounded-lg border border-[#4CE4F2]/40 bg-[#4CE4F2]/12 px-2.5 text-[11px] font-semibold whitespace-nowrap text-[#7CEEF8] transition hover:bg-[#4CE4F2]/20"
+                  >
+                    <Sparkles className="h-3.5 w-3.5" />
+                    {t("dash.applyRecommended")}
+                  </button>
+                )
+              }
+            >
+              <div className="divide-y divide-[var(--border-subtle)]">
+                <div className="flex items-center justify-between gap-3 pb-2.5">
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    <Monitor className="h-4 w-4 shrink-0 text-[#FF8CC7]" />
+                    <div className="min-w-0">
+                      <div className="text-[11px] text-[#A396C6]">{t("dash.gpuLabel")}</div>
+                      <div className="truncate font-mono text-xs font-semibold text-[#F6F2FF]">
+                        {primaryGpu ? primaryGpu.name : t("common.detecting")}
+                      </div>
+                    </div>
                   </div>
                   {primaryGpu && (
-                    <div className="mt-0.5 font-mono text-[11px] text-[#8B95A8]">
-                      {vramGb} GB VRAM · Driver {primaryGpu.driverVersion || "—"}
+                    <div className="tabular-nums shrink-0 text-right font-mono text-[11px] text-[#CBC2E3]">
+                      <div className="font-semibold text-[#4CE4F2]">{vramGb} GB</div>
+                      <div className="text-[#A396C6]">drv {primaryGpu.driverVersion || "—"}</div>
                     </div>
                   )}
                 </div>
-              </div>
 
-              <div className="grid grid-cols-2 gap-2.5">
-                <div className="flex items-center gap-2.5 rounded-lg border border-white/[0.05] bg-[#0F141E]/80 p-3">
-                  <Cpu className="h-4 w-4 shrink-0 text-[#2EC4B6]" />
-                  <div className="min-w-0">
-                    <div className="text-[11px] text-[#7F8A9E]">CPU</div>
-                    <div className="truncate font-mono text-xs font-semibold text-[#F1F3F7]">
-                      {hardware ? `${hardware.logicalCores} threads` : "—"}
-                    </div>
-                    <div className="truncate text-[10.5px] text-[#7D879B]">
-                      {hardware?.cpuName ?? ""}
+                <div className="flex items-center justify-between gap-3 py-2.5">
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    <Cpu className="h-4 w-4 shrink-0 text-[#4CE4F2]" />
+                    <div className="min-w-0">
+                      <div className="text-[11px] text-[#A396C6]">{t("dash.cpuLabel")}</div>
+                      <div className="truncate text-xs font-medium text-[#F6F2FF]">
+                        {hardware?.cpuName || t("common.detecting")}
+                      </div>
                     </div>
                   </div>
-                </div>
-
-                <div className="flex items-center gap-2.5 rounded-lg border border-white/[0.05] bg-[#0F141E]/80 p-3">
-                  <MemoryStick className="h-4 w-4 shrink-0 text-[#F4B942]" />
-                  <div className="min-w-0">
-                    <div className="text-[11px] text-[#7F8A9E]">RAM / Pagefile</div>
-                    <div className="font-mono text-xs font-semibold text-[#F1F3F7]">
-                      {ramGb} GB RAM
-                    </div>
-                    <div className="font-mono text-[10.5px] text-[#7D879B]">
-                      Swap: {hardware ? `${(hardware.pagefileTotalMb / 1024).toFixed(0)} GB` : "—"}
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              {health && (
-                <div className="rounded-lg border border-white/[0.06] bg-[#101622] px-3 py-2 font-mono text-[11px] text-[#9BA5B8]">
-                  Recomendação detectada:{" "}
-                  <span className="text-[#F1F3F7]">{health.recommendedConsole}</span>
-                  {" · "}stream_budget:{" "}
-                  <span className="text-[#2EC4B6]">
-                    {health.recommendedStreamBudget ? `${health.recommendedStreamBudget} MB` : "default"}
+                  <span className="tabular-nums shrink-0 font-mono text-xs font-semibold text-[#CBC2E3]">
+                    {hardware ? `${hardware.logicalCores}T` : "—"}
                   </span>
-                  {primaryGpu?.vendor === "nvidia" && (
-                    <>
-                      {" · "}heap: <span className="text-[#F4B942]">{health.recommendedNvHeap} MiB</span>
-                    </>
-                  )}
                 </div>
-              )}
-            </div>
-          </SectionCard>
 
-          <SectionCard title={t("dash.quickShortcuts")}>
-            <div className="grid grid-cols-2 gap-2 font-mono text-xs">
-              {[
-                ["F10", "Menu Settings LARP"],
-                ["F9", "Painel Performance"],
-                ["F7", "Primeira Pessoa"],
-                ["Alt + Enter", "Tela Cheia Borderless"],
-                ["Clique Esq.", "Capturar Mouse"],
-                ["Enter / Start", "Sair da tela cinza IIS"],
-              ].map(([key, desc]) => (
-                <div
-                  key={key}
-                  className="flex flex-col gap-0.5 rounded-lg border border-white/[0.05] bg-[#0F141E]/80 px-3 py-2"
-                >
-                  <span className="font-semibold text-[#F06449]">{key}</span>
-                  <span className="font-sans text-[11px] text-[#8B95A8]">{desc}</span>
+                <div className="flex items-center justify-between gap-3 py-2.5">
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    <MemoryStick className="h-4 w-4 shrink-0 text-[#FFBE55]" />
+                    <div>
+                      <div className="text-[11px] text-[#A396C6]">{t("dash.ramLabel")}</div>
+                      <div className="font-mono text-xs font-semibold text-[#F6F2FF]">
+                        {ramGb} GB RAM
+                      </div>
+                    </div>
+                  </div>
+                  <span className="tabular-nums shrink-0 font-mono text-xs text-[#A396C6]">
+                    Swap {hardware ? `${(hardware.pagefileTotalMb / 1024).toFixed(0)} GB` : "—"}
+                  </span>
                 </div>
-              ))}
-            </div>
-            <div className="mt-3 flex gap-2">
-              <button
-                type="button"
-                onClick={() => onNavigate("controls")}
-                className="flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-white/[0.08] bg-[#171E2C] py-2 text-xs font-medium text-[#CFD6E3] transition hover:bg-[#20293B]"
-              >
-                <Keyboard className="h-3.5 w-3.5 text-[#2EC4B6]" />
-                Editar controls.ini
-              </button>
-              <button
-                type="button"
-                onClick={() => onNavigate("settings")}
-                className="flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-white/[0.08] bg-[#171E2C] py-2 text-xs font-medium text-[#CFD6E3] transition hover:bg-[#20293B]"
-              >
-                <Gamepad2 className="h-3.5 w-3.5 text-[#F4B942]" />
-                Ajustes de Vídeo
-              </button>
-            </div>
-          </SectionCard>
+
+                {health && (
+                  <div className="pt-2.5 font-mono text-[11px] text-[#B9AED6]">
+                    <span className="text-[#A396C6]">{t("dash.recommendedLabel")}: </span>
+                    <span className="font-semibold text-[#FAF7FF]">{health.recommendedConsole}</span>
+                    {" · "}stream_budget:{" "}
+                    <span className="font-semibold text-[#4CE4F2]">
+                      {health.recommendedStreamBudget
+                        ? `${health.recommendedStreamBudget} MB`
+                        : "default"}
+                    </span>
+                    {primaryGpu?.vendor === "nvidia" && (
+                      <>
+                        {" · "}heap:{" "}
+                        <span className="font-semibold text-[#FFBE55]">
+                          {health.recommendedNvHeap} MiB
+                        </span>
+                      </>
+                    )}
+                  </div>
+                )}
+              </div>
+            </SectionCard>
+
+            <SectionCard title={t("dash.quickShortcuts")} compact>
+              <div className="divide-y divide-[var(--border-subtle)]">
+                {[
+                  ["F10", t("dash.key.f10")],
+                  ["F9", t("dash.key.f9")],
+                  ["F7", t("dash.key.f7")],
+                  ["Alt + Enter", t("dash.key.altEnter")],
+                  [t("dash.key.lmbCap"), t("dash.key.lmb")],
+                  ["Enter / Start", t("dash.key.enter")],
+                ].map(([key, desc]) => (
+                  <div
+                    key={key}
+                    className="flex items-center justify-between gap-3 py-1.5 first:pt-0 last:pb-0"
+                  >
+                    <span className="text-xs text-[#CBC2E3]">{desc}</span>
+                    <kbd className="rounded-md border border-[#3E316E] bg-[#0D0A1B] px-2 py-0.5 font-mono text-[11px] font-semibold text-[#FF8CC7]">
+                      {key}
+                    </kbd>
+                  </div>
+                ))}
+              </div>
+
+              <div className="mt-3 flex gap-2 border-t border-[var(--border-subtle)] pt-3">
+                <button
+                  type="button"
+                  onClick={() => onNavigate("controls")}
+                  className="dusk-btn-secondary flex h-8 flex-1 items-center justify-center gap-1.5 rounded-lg text-xs font-semibold"
+                >
+                  <Keyboard className="h-3.5 w-3.5 text-[#4CE4F2]" />
+                  {t("dash.editControls")}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onNavigate("settings")}
+                  className="dusk-btn-secondary flex h-8 flex-1 items-center justify-center gap-1.5 rounded-lg text-xs font-semibold"
+                >
+                  <Sliders className="h-3.5 w-3.5 text-[#FFBE55]" />
+                  {t("dash.videoSettings")}
+                </button>
+              </div>
+            </SectionCard>
+          </div>
         </div>
       </div>
     </div>

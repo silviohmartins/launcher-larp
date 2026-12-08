@@ -11,7 +11,7 @@ import {
 import { useI18n } from "../i18n";
 import { api, formatBytes } from "../lib/tauri";
 import type { SavesOverview } from "../lib/types";
-import { SectionCard, StatusPill } from "../components/Field";
+import { PageHeader, SectionCard, StatusPill } from "../components/Field";
 
 export function SavesPage({
   onNotify,
@@ -80,75 +80,78 @@ export function SavesPage({
   };
 
   const handleManualMigrate = async () => {
-    const folder = await api.pickFolder("Selecione a pasta contendo saves\\ e storage\\ (ex: 7952987A)");
+    const folder = await api.pickFolder(
+      "Selecione a pasta contendo saves\\ e storage\\ (ex: 7952987A)"
+    );
     if (!folder) return;
     await handleMigrate(folder, folder);
   };
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="font-display text-xl font-bold text-[#F1F3F7]">{t("saves.title")}</h2>
-          <p className="text-xs text-[#8B95A8]">{t("saves.subtitle")}</p>
-        </div>
-        <div className="flex gap-2">
-          {data && (
+      <PageHeader
+        title={t("saves.title")}
+        subtitle={t("saves.subtitle")}
+        action={
+          <>
+            {data && (
+              <button
+                type="button"
+                onClick={() => api.openPath(data.dataDir, false)}
+                className="dusk-btn-secondary inline-flex h-9 items-center gap-1.5 rounded-lg px-3 text-xs font-medium"
+              >
+                <FolderOpen className="h-3.5 w-3.5" />
+                {data.titleId}\
+              </button>
+            )}
             <button
               type="button"
-              onClick={() => api.openPath(data.dataDir, false)}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-white/[0.1] bg-[#182030] px-3 py-2 text-xs text-[#CFD6E3] hover:bg-[#222D42]"
+              onClick={load}
+              aria-label={t("common.refresh")}
+              className="dusk-btn-secondary inline-flex h-9 w-9 items-center justify-center rounded-lg"
             >
-              <FolderOpen className="h-3.5 w-3.5" />
-              {data.titleId}\
+              <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
             </button>
-          )}
-          <button
-            type="button"
-            onClick={load}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-white/[0.1] bg-[#182030] px-3 py-2 text-xs text-[#CFD6E3] hover:bg-[#222D42]"
-          >
-            <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
-          </button>
-        </div>
-      </div>
+          </>
+        }
+      />
 
       {/* Safety notice */}
-      <div className="flex items-start gap-2.5 rounded-xl border border-[#2EC4B6]/25 bg-[#2EC4B6]/[0.07] px-4 py-3 text-xs text-[#CBE9E6]">
-        <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[#2EC4B6]" />
+      <div className="flex items-start gap-2.5 rounded-xl border border-[#4CE4F2]/30 bg-[#102330]/75 px-4 py-3 text-xs text-[#D3F7FB]">
+        <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[#4CE4F2]" />
         <span>{t("saves.warningPair")}</span>
       </div>
 
-      {/* Current save state + create backup */}
+      {/* Current save state + Migration */}
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
         <SectionCard
           title={`Perfil Atual (${data?.titleId ?? "7952987A"})`}
           subtitle={data?.dataDir}
           className="lg:col-span-7"
         >
-          <div className="grid grid-cols-3 gap-3">
-            <div className="rounded-lg border border-white/[0.06] bg-[#0F141E] p-3">
-              <div className="text-[11px] text-[#7F8A9E]">Pasta saves\</div>
-              <div className="mt-1 flex items-center gap-2">
+          <div className="grid grid-cols-3 divide-x divide-[var(--border-subtle)] border-b border-[var(--border-subtle)] pb-4">
+            <div className="pr-3">
+              <div className="text-[11px] text-[#A396C6]">Pasta saves\</div>
+              <div className="mt-1.5">
                 <StatusPill tone={data?.hasSaves ? "ok" : "warn"}>
                   {data?.hasSaves ? `${data.savesFileCount} arquivos` : "Vazia"}
                 </StatusPill>
               </div>
             </div>
-            <div className="rounded-lg border border-white/[0.06] bg-[#0F141E] p-3">
-              <div className="text-[11px] text-[#7F8A9E]">Pasta storage\</div>
-              <div className="mt-1 flex items-center gap-2">
+            <div className="px-3">
+              <div className="text-[11px] text-[#A396C6]">Pasta storage\</div>
+              <div className="mt-1.5">
                 <StatusPill tone={data?.hasStorage ? "ok" : "warn"}>
                   {data?.hasStorage ? `${data.storageFileCount} arquivos` : "Vazia"}
                 </StatusPill>
               </div>
             </div>
-            <div className="rounded-lg border border-white/[0.06] bg-[#0F141E] p-3">
-              <div className="text-[11px] text-[#7F8A9E]">Tamanho / Atualizado</div>
-              <div className="mt-1 font-mono text-xs font-semibold text-[#F1F3F7]">
+            <div className="pl-3">
+              <div className="text-[11px] text-[#A396C6]">Tamanho / Atualizado</div>
+              <div className="tabular-nums mt-1 font-mono text-sm font-semibold text-[#FAF7FF]">
                 {formatBytes(data?.totalSizeBytes ?? 0)}
               </div>
-              <div className="font-mono text-[10px] text-[#7D879B]">
+              <div className="tabular-nums font-mono text-[10.5px] text-[#A396C6]">
                 {data?.lastModified ?? "—"}
               </div>
             </div>
@@ -166,7 +169,7 @@ export function SavesPage({
               type="button"
               disabled={busy || (!data?.hasSaves && !data?.hasStorage)}
               onClick={handleBackup}
-              className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#F06449] px-4 text-xs font-semibold text-white hover:bg-[#FF765B] disabled:opacity-40"
+              className="dusk-btn-primary inline-flex h-9 items-center gap-1.5 rounded-lg px-4 text-xs font-semibold"
             >
               <Archive className="h-3.5 w-3.5" />
               {t("saves.createBackup")}
@@ -174,42 +177,45 @@ export function SavesPage({
           </div>
         </SectionCard>
 
-        {/* Migration from Darner / VIctory / FoxHound */}
         <SectionCard
           title="Migrar de Darner / VIctory / FoxHound"
           subtitle="Auto-detecta perfis em %LOCALAPPDATA% ou permite escolher manualmente."
           className="lg:col-span-5"
         >
-          <div className="space-y-2.5">
+          <div className="space-y-3">
             {data && data.migrationSources.length > 0 ? (
-              data.migrationSources.map((src) => (
-                <div
-                  key={src.path}
-                  className="flex items-center justify-between gap-2 rounded-lg border border-white/[0.06] bg-[#0F141E] p-3"
-                >
-                  <div className="min-w-0">
-                    <div className="text-xs font-semibold text-[#F1F3F7]">{src.name}</div>
-                    <div className="truncate font-mono text-[10.5px] text-[#7D879B]">{src.path}</div>
-                    <div className="mt-1 flex gap-1.5">
-                      <StatusPill tone={src.hasSaves && src.hasStorage ? "ok" : "warn"}>
-                        {src.hasSaves && src.hasStorage ? "saves + storage OK" : "Incompleto"}
-                      </StatusPill>
-                      <StatusPill tone="neutral">{formatBytes(src.sizeBytes)}</StatusPill>
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    disabled={busy || !(src.hasSaves && src.hasStorage)}
-                    onClick={() => handleMigrate(src.path, src.name)}
-                    className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-[#2EC4B6]/40 bg-[#2EC4B6]/10 px-2.5 py-1.5 text-[11px] font-semibold text-[#2EC4B6] hover:bg-[#2EC4B6]/20 disabled:opacity-40"
+              <div className="divide-y divide-[var(--border-subtle)]">
+                {data.migrationSources.map((src) => (
+                  <div
+                    key={src.path}
+                    className="flex items-center justify-between gap-2 py-2.5 first:pt-0 last:pb-0"
                   >
-                    <ArrowRightLeft className="h-3.5 w-3.5" />
-                    Migrar
-                  </button>
-                </div>
-              ))
+                    <div className="min-w-0">
+                      <div className="text-xs font-semibold text-[#FAF7FF]">{src.name}</div>
+                      <div className="truncate font-mono text-[10.5px] text-[#A396C6]">
+                        {src.path}
+                      </div>
+                      <div className="mt-1.5 flex gap-1.5">
+                        <StatusPill tone={src.hasSaves && src.hasStorage ? "ok" : "warn"}>
+                          {src.hasSaves && src.hasStorage ? "saves + storage OK" : "Incompleto"}
+                        </StatusPill>
+                        <StatusPill tone="neutral">{formatBytes(src.sizeBytes)}</StatusPill>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={busy || !(src.hasSaves && src.hasStorage)}
+                      onClick={() => handleMigrate(src.path, src.name)}
+                      className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-[#4CE4F2]/40 bg-[#4CE4F2]/12 px-2.5 py-1.5 text-[11px] font-semibold text-[#7CEEF8] transition hover:bg-[#4CE4F2]/20 disabled:opacity-40"
+                    >
+                      <ArrowRightLeft className="h-3.5 w-3.5" />
+                      Migrar
+                    </button>
+                  </div>
+                ))}
+              </div>
             ) : (
-              <div className="rounded-lg border border-dashed border-white/[0.08] p-4 text-center text-xs text-[#7D879B]">
+              <div className="rounded-lg border border-dashed border-[var(--border-subtle)] p-4 text-center text-xs text-[#A396C6]">
                 Nenhum perfil Darner / VIctory detectado automaticamente em %LOCALAPPDATA%.
               </div>
             )}
@@ -218,7 +224,7 @@ export function SavesPage({
               type="button"
               disabled={busy}
               onClick={handleManualMigrate}
-              className="w-full rounded-lg border border-white/[0.1] bg-[#171E2C] py-2 text-xs font-medium text-[#E5EBF5] hover:bg-[#212B3F]"
+              className="dusk-btn-secondary h-9 w-full rounded-lg text-xs font-semibold"
             >
               {t("saves.migrateManual")}
             </button>
@@ -229,21 +235,19 @@ export function SavesPage({
       {/* Backups history */}
       <SectionCard title="Histórico de Backups ZIP">
         {!data || data.backups.length === 0 ? (
-          <div className="py-6 text-center text-xs text-[#7D879B]">
-            Nenhum backup criado ainda.
-          </div>
+          <div className="py-6 text-center text-xs text-[#A396C6]">Nenhum backup criado ainda.</div>
         ) : (
-          <div className="space-y-2">
+          <div className="divide-y divide-[var(--border-subtle)]">
             {data.backups.map((b) => (
               <div
                 key={b.path}
-                className="flex items-center justify-between gap-3 rounded-lg border border-white/[0.06] bg-[#0F141E]/85 px-3.5 py-2.5"
+                className="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"
               >
                 <div className="min-w-0">
-                  <div className="truncate font-mono text-xs font-semibold text-[#F1F3F7]">
+                  <div className="truncate font-mono text-xs font-semibold text-[#FAF7FF]">
                     {b.fileName}
                   </div>
-                  <div className="font-mono text-[11px] text-[#7D879B]">
+                  <div className="tabular-nums mt-0.5 font-mono text-[11px] text-[#A396C6]">
                     {b.createdAt} · {formatBytes(b.sizeBytes)}
                   </div>
                 </div>
@@ -252,7 +256,7 @@ export function SavesPage({
                     type="button"
                     disabled={busy}
                     onClick={() => handleRestore(b.path, b.fileName)}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-[#F4B942]/35 bg-[#F4B942]/10 px-3 py-1.5 text-xs font-semibold text-[#F4B942] hover:bg-[#F4B942]/20"
+                    className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[#FFBE55]/40 bg-[#FFBE55]/12 px-3 text-xs font-semibold text-[#FFD182] transition hover:bg-[#FFBE55]/20"
                   >
                     <RotateCcw className="h-3.5 w-3.5" />
                     {t("saves.restoreBackup")}
@@ -260,8 +264,9 @@ export function SavesPage({
                   <button
                     type="button"
                     onClick={() => api.openPath(b.path, true)}
-                    className="rounded-lg border border-white/[0.08] p-1.5 text-[#8B95A8] hover:text-white"
+                    className="dusk-btn-secondary flex h-8 w-8 items-center justify-center rounded-lg text-[#BFB3DE]"
                     title="Mostrar no Explorer"
+                    aria-label={`Mostrar ${b.fileName} no Explorer`}
                   >
                     <FolderOpen className="h-3.5 w-3.5" />
                   </button>
@@ -270,8 +275,8 @@ export function SavesPage({
             ))}
           </div>
         )}
-        <p className="mt-3 flex items-center gap-1.5 text-[11px] text-[#788398]">
-          <AlertTriangle className="h-3.5 w-3.5 text-[#F4B942]" />
+        <p className="mt-4 flex items-center gap-1.5 border-t border-[var(--border-subtle)] pt-3 text-[11.5px] text-[#A396C6]">
+          <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-[#FFBE55]" />
           Sempre feche o jogo completamente antes de restaurar ou migrar saves.
         </p>
       </SectionCard>
