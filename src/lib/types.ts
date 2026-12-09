@@ -108,7 +108,7 @@ export interface LauncherConfig {
   customCacheDir: string;
   customDataDir: string;
   pipelineCacheDir: string;
-  updateChannel: "auto" | "nvidia" | "amd";
+  updateChannel: "auto" | "nvidia" | "amd" | "linux";
   consoleProfile: "series-x" | "series-s";
   inputPreset: "auto" | "kbm" | "xbox" | "playstation";
   skipIntroArg: boolean;
@@ -116,6 +116,8 @@ export interface LauncherConfig {
   discordRpcEnabled: boolean;
   discordRpcShowIdle: boolean;
   discordRpcLargeImage: string;
+  autoZipLogsOnCrash: boolean;
+  includePrereleases: boolean;
   envOptions: EnvOptions;
   bisectOptions: BisectOptions;
   amdOptions: AmdOptions;
@@ -386,4 +388,10 @@ export interface DiscordRpcStatus {
   connected: boolean;
   appId: string;
   lastError: string | null;
+}
+
+/** `larp-zip-logs` event: automatic `larp.exe zip-logs` after a crash. */
+export interface ZipLogsEvent {
+  path: string | null;
+  error: string | null;
 }

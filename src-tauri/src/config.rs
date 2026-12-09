@@ -5,6 +5,10 @@ use std::path::{Path, PathBuf};
 
 use crate::ini::decode_text;
 use crate::models::{BuildInfo, LauncherConfig};
+use crate::util::write_atomic;
+
+static VERSION_RE: std::sync::LazyLock<Regex> =
+    std::sync::LazyLock::new(|| Regex::new(r"(v\d+\.\d+\.\d+[\w\.-]*)").expect("valid regex"));
 
 pub const DEFAULT_TITLE_ID: &str = "7952987A";
 
@@ -57,14 +61,30 @@ pub fn detect_larp_dir() -> Option<PathBuf> {
 
 pub fn load_config() -> LauncherConfig {
     let path = config_file_path();
-    let mut cfg: LauncherConfig = fs::read_to_string(&path)
-        .ok()
-        .and_then(|s| serde_json::from_str(&s).ok())
-        .unwrap_or_default();
+    let mut cfg: LauncherConfig = match fs::read_to_string(&path) {
+        Ok(text) => match serde_json::from_str(&text) {
+            Ok(c) => c,
+            Err(e) => {
+                // Keep the unreadable file instead of silently overwriting it on the next save.
+                let ts = chrono::Local::now().format("%Y%m%d-%H%M%S");
+                let bad = path.with_extension(format!("corrupt-{ts}.json"));
+                let _ = fs::rename(&path, &bad);
+                eprintln!(
+                    "config inválida ({e}); cópia preservada em {} e padrões carregados",
+                    bad.display()
+                );
+                LauncherConfig::default()
+            }
+        },
+        Err(_) => LauncherConfig::default(),
+    };
 
     // Auto-fill Larp dir if empty or missing
     if cfg.larp_dir.trim().is_empty()
-        || !Path::new(&cfg.larp_dir).join("bin").join("larp.exe").is_file()
+        || !Path::new(&cfg.larp_dir)
+            .join("bin")
+            .join("larp.exe")
+            .is_file()
     {
         if let Some(found) = detect_larp_dir() {
             cfg.larp_dir = found.display().to_string();
@@ -83,11 +103,8 @@ pub fn load_config() -> LauncherConfig {
 
 pub fn save_config(cfg: &LauncherConfig) -> Result<()> {
     let path = config_file_path();
-    if let Some(parent) = path.parent() {
-        fs::create_dir_all(parent)?;
-    }
     let json = serde_json::to_string_pretty(cfg)?;
-    fs::write(&path, json).with_context(|| format!("saving {}", path.display()))?;
+    write_atomic(&path, json.as_bytes()).with_context(|| format!("saving {}", path.display()))?;
 
     // Sync `game-dir.txt` if Larp dir & game dir are set
     if !cfg.larp_dir.trim().is_empty() && !cfg.game_dir.trim().is_empty() {
@@ -182,10 +199,8 @@ pub fn read_build_info(larp_dir: &Path) -> BuildInfo {
             let trimmed = line.trim();
             if idx == 0 {
                 info.raw_header = trimmed.to_owned();
-                if let Ok(re) = Regex::new(r"(v\d+\.\d+\.\d+[\w\.-]*)") {
-                    if let Some(cap) = re.captures(trimmed) {
-                        info.version = cap[1].to_owned();
-                    }
+                if let Some(cap) = VERSION_RE.captures(trimmed) {
+                    info.version = cap[1].to_owned();
                 }
                 let lower = trimmed.to_ascii_lowercase();
                 if lower.contains("amd") {
@@ -250,7 +265,10 @@ mod tests {
         let nv_info = read_build_info(&nv);
         assert_eq!(nv_info.version, "v1.2.4");
         assert_eq!(nv_info.channel, "nvidia");
-        assert_eq!(nv_info.branch, "release/v1.2.4 (built from test/next-merge)");
+        assert_eq!(
+            nv_info.branch,
+            "release/v1.2.4 (built from test/next-merge)"
+        );
         assert_eq!(nv_info.shader_cache_impact, "FULL vs v1.2.3");
 
         fs::write(

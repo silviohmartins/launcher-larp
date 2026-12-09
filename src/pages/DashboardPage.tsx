@@ -97,7 +97,7 @@ export function DashboardPage({
       <section className="vice-hero-stage h-[186px] border-b border-[var(--border-subtle)] xl:h-[204px]">
         <img
           src={gtaBanner}
-          alt="Vice City twilight coastal skyline"
+          alt={t("dash.bannerAlt")}
           className="pointer-events-none absolute inset-0 h-full w-full object-cover object-[78%_bottom] select-none"
         />
         <div className="vice-hero-scrim-h pointer-events-none absolute inset-0" />
@@ -109,7 +109,7 @@ export function DashboardPage({
             <div className="flex items-center gap-4">
               <img
                 src={gtaLogo}
-                alt="Grand Theft Auto VI logo"
+                alt={t("dash.logoAlt")}
                 className="pointer-events-none h-[72px] w-auto shrink-0 object-contain drop-shadow-[0_10px_22px_rgba(0,0,0,0.75)] select-none xl:h-[78px]"
               />
               <div className="min-w-0">
@@ -118,7 +118,7 @@ export function DashboardPage({
                 </h1>
                 <div className="mt-2 flex flex-wrap items-center gap-1.5">
                   <StatusPill tone={build.larpExeExists ? "info" : "error"}>
-                    {build.version || "NO BUILD"} · {build.branch || build.channel || "—"}
+                    {build.version || t("dash.noBuild")} · {build.branch || build.channel || "—"}
                   </StatusPill>
                   {build.shaderReplaceCount > 0 && (
                     <StatusPill tone="neutral">{build.shaderReplaceCount} .dxil</StatusPill>

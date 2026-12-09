@@ -4,6 +4,35 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use crate::models::{ModItem, ModsOverview, RuntimeComponent};
+use crate::util::is_within;
+
+/// Folders larp.exe loads mods from; mod file operations are confined to these.
+fn mod_dirs(larp_dir: &Path) -> Vec<PathBuf> {
+    let mut dirs = Vec::new();
+    if !larp_dir.as_os_str().is_empty() {
+        dirs.push(larp_dir.join("mods"));
+        dirs.push(larp_dir.join("bin").join("mods"));
+    }
+    if let Some(local) = std::env::var_os("LOCALAPPDATA").map(PathBuf::from) {
+        dirs.push(local.join("larp").join("mods"));
+    }
+    dirs
+}
+
+fn ensure_in_mod_dir(larp_dir: &Path, p: &Path) -> Result<()> {
+    let parent = p.parent().context("caminho de mod inválido")?;
+    if mod_dirs(larp_dir)
+        .iter()
+        .any(|d| is_within(parent, d) && is_within(d, parent))
+    {
+        Ok(())
+    } else {
+        anyhow::bail!(
+            "Recusado: {} não está em uma pasta de mods do Larp.",
+            p.display()
+        )
+    }
+}
 
 pub fn scan_mods_and_runtimes(larp_dir: &Path) -> ModsOverview {
     let primary_mods = larp_dir.join("mods");
@@ -14,7 +43,10 @@ pub fn scan_mods_and_runtimes(larp_dir: &Path) -> ModsOverview {
         ("Larp\\bin\\mods", bin_dir.join("mods")),
     ];
     if let Some(local) = std::env::var_os("LOCALAPPDATA").map(PathBuf::from) {
-        search_dirs.push(("%LOCALAPPDATA%\\larp\\mods", local.join("larp").join("mods")));
+        search_dirs.push((
+            "%LOCALAPPDATA%\\larp\\mods",
+            local.join("larp").join("mods"),
+        ));
     }
 
     let mut mods = Vec::new();
@@ -23,7 +55,11 @@ pub fn scan_mods_and_runtimes(larp_dir: &Path) -> ModsOverview {
 
     for (label, dir) in search_dirs {
         let Ok(rd) = fs::read_dir(&dir) else { continue };
-        let entries: Vec<PathBuf> = rd.flatten().map(|e| e.path()).filter(|p| p.is_file()).collect();
+        let entries: Vec<PathBuf> = rd
+            .flatten()
+            .map(|e| e.path())
+            .filter(|p| p.is_file())
+            .collect();
 
         // Mirror v1.3.0 `apps/larp/src/mods.rs`: when an enabled `ViceHook.dll` is loaded from a
         // folder (and not shadowed by an earlier folder), `.asi` files in that same folder are
@@ -39,14 +75,23 @@ pub fn scan_mods_and_runtimes(larp_dir: &Path) -> ModsOverview {
         }
 
         for path in entries {
-            let Some(file_name) = path.file_name().and_then(|n| n.to_str()).map(str::to_owned) else {
+            let Some(file_name) = path.file_name().and_then(|n| n.to_str()).map(str::to_owned)
+            else {
                 continue;
             };
             let lc = file_name.to_ascii_lowercase();
             let (enabled, base_name, ext) = if lc.ends_with(".dll") {
-                (true, file_name[..file_name.len() - 4].to_owned(), "dll".to_owned())
+                (
+                    true,
+                    file_name[..file_name.len() - 4].to_owned(),
+                    "dll".to_owned(),
+                )
             } else if lc.ends_with(".asi") {
-                (true, file_name[..file_name.len() - 4].to_owned(), "asi".to_owned())
+                (
+                    true,
+                    file_name[..file_name.len() - 4].to_owned(),
+                    "asi".to_owned(),
+                )
             } else if lc.ends_with(".dll.disabled") {
                 (
                     false,
@@ -85,7 +130,11 @@ pub fn scan_mods_and_runtimes(larp_dir: &Path) -> ModsOverview {
             });
         }
     }
-    mods.sort_by(|a, b| a.name.to_ascii_lowercase().cmp(&b.name.to_ascii_lowercase()));
+    mods.sort_by(|a, b| {
+        a.name
+            .to_ascii_lowercase()
+            .cmp(&b.name.to_ascii_lowercase())
+    });
 
     let shader_replace_dir = bin_dir.join("shader-replace");
     let shader_replace_detail = if shader_replace_dir.join("heap-2097152").is_dir() {
@@ -178,11 +227,12 @@ fn check_runtime(
     }
 }
 
-pub fn toggle_mod(mod_path: &str, enable: bool) -> Result<()> {
+pub fn toggle_mod(larp_dir: &Path, mod_path: &str, enable: bool) -> Result<()> {
     let p = Path::new(mod_path);
     if !p.is_file() {
         anyhow::bail!("Mod não encontrado: {mod_path}");
     }
+    ensure_in_mod_dir(larp_dir, p)?;
     let name = p
         .file_name()
         .and_then(|n| n.to_str())
@@ -202,7 +252,14 @@ pub fn toggle_mod(mod_path: &str, enable: bool) -> Result<()> {
     };
 
     let dest = p.with_file_name(new_name);
-    fs::rename(p, &dest).with_context(|| format!("renomeando {} para {}", p.display(), dest.display()))?;
+    if dest.exists() {
+        anyhow::bail!(
+            "Já existe {}; remova uma das cópias antes de alternar o mod.",
+            dest.display()
+        );
+    }
+    fs::rename(p, &dest)
+        .with_context(|| format!("renomeando {} para {}", p.display(), dest.display()))?;
     Ok(())
 }
 
@@ -223,12 +280,24 @@ pub fn add_mod_file(larp_dir: &Path, source_file: &str) -> Result<()> {
     fs::create_dir_all(&mods_dir)?;
     let file_name = src.file_name().context("nome inválido")?;
     let dest = mods_dir.join(file_name);
+    let mut disabled = dest.as_os_str().to_owned();
+    disabled.push(".disabled");
+    if dest.exists() || PathBuf::from(disabled).exists() {
+        anyhow::bail!(
+            "Já existe um mod chamado {} em mods\\; remova-o antes de instalar de novo.",
+            file_name.to_string_lossy()
+        );
+    }
     fs::copy(src, &dest).with_context(|| format!("copiando para {}", dest.display()))?;
     Ok(())
 }
 
-pub fn delete_mod_file(mod_path: &str) -> Result<()> {
+pub fn delete_mod_file(larp_dir: &Path, mod_path: &str) -> Result<()> {
     let p = Path::new(mod_path);
+    if !p.is_file() {
+        anyhow::bail!("Mod não encontrado: {mod_path}");
+    }
+    ensure_in_mod_dir(larp_dir, p)?;
     let lc = p
         .file_name()
         .and_then(|n| n.to_str())

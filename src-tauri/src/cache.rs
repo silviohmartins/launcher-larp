@@ -11,6 +11,7 @@ use std::os::windows::process::CommandExt;
 use crate::config::resolve_cache_dir;
 use crate::hardware::{check_defender_exclusion, CREATE_NO_WINDOW};
 use crate::models::{CacheOverview, DriverBlobFolder, LauncherConfig};
+use crate::util::{ps_encode, ps_quote};
 
 fn folder_size_and_count(dir: &Path) -> (u64, usize) {
     if !dir.is_dir() {
@@ -49,12 +50,13 @@ pub fn get_cache_overview(cfg: &LauncherConfig) -> CacheOverview {
 
     // Inspect drawn-pipelines.txt
     let drawn_path = pipelines_dir.join("drawn-pipelines.txt");
-    let (has_drawn_pipelines, drawn_pipelines_count) = if let Ok(txt) = fs::read_to_string(&drawn_path) {
-        let count = txt.lines().filter(|l| !l.trim().is_empty()).count();
-        (true, count)
-    } else {
-        (false, 0)
-    };
+    let (has_drawn_pipelines, drawn_pipelines_count) =
+        if let Ok(txt) = fs::read_to_string(&drawn_path) {
+            let count = txt.lines().filter(|l| !l.trim().is_empty()).count();
+            (true, count)
+        } else {
+            (false, 0)
+        };
 
     // Inspect driver blob folders (`blobs-windows-v1-*` and legacy `blobs`) & warm-manifest-v1.bin
     let mut blob_folders = Vec::new();
@@ -163,11 +165,42 @@ pub fn delete_blob_folder(cfg: &LauncherConfig, folder_name: &str) -> Result<()>
     Ok(())
 }
 
+/// True for files/folders larp.exe itself writes into the pipeline cache folder.
+fn is_known_pipeline_entry(name: &str) -> bool {
+    let lc = name.to_ascii_lowercase();
+    lc == "blobs"
+        || lc.starts_with("blobs-")
+        || lc.starts_with("warm-manifest")
+        || lc == "drawn-pipelines.txt"
+        || lc.ends_with(".bin")
+        || lc.ends_with(".tmp")
+}
+
 /// Clears shader/pipeline caches cleanly (never touches `data\` saves/settings).
+///
+/// The default `cache\pipelines` folder belongs to larp and is removed whole. A custom
+/// `pipelineCacheDir` may be any folder the user picked, so there only the entries larp
+/// writes are removed — never unrelated files.
 pub fn clear_cache(cfg: &LauncherConfig, include_shaders: bool) -> Result<()> {
     let pipelines_dir = resolve_pipelines_dir(cfg);
+    let is_custom = !cfg.pipeline_cache_dir.trim().is_empty();
     if pipelines_dir.is_dir() {
-        fs::remove_dir_all(&pipelines_dir)?;
+        if is_custom {
+            for ent in fs::read_dir(&pipelines_dir)?.flatten() {
+                let name = ent.file_name().to_string_lossy().into_owned();
+                if !is_known_pipeline_entry(&name) {
+                    continue;
+                }
+                let p = ent.path();
+                if p.is_dir() {
+                    fs::remove_dir_all(&p).with_context(|| format!("removendo {}", p.display()))?;
+                } else {
+                    fs::remove_file(&p).with_context(|| format!("removendo {}", p.display()))?;
+                }
+            }
+        } else {
+            fs::remove_dir_all(&pipelines_dir)?;
+        }
     }
     if include_shaders {
         let shaders_dir = resolve_cache_dir(cfg).join("shaders");
@@ -182,24 +215,66 @@ pub fn clear_cache(cfg: &LauncherConfig, include_shaders: bool) -> Result<()> {
 pub fn toggle_defender_exclusion(cfg: &LauncherConfig, add: bool) -> Result<()> {
     let pipelines_dir = resolve_pipelines_dir(cfg);
     fs::create_dir_all(&pipelines_dir)?;
-    let target = pipelines_dir.display().to_string().replace('\'', "''");
     let cmdlet = if add {
         "Add-MpPreference"
     } else {
         "Remove-MpPreference"
     };
-    let inner = format!("{cmdlet} -ExclusionPath '{target}'");
-    let ps = format!(
-        "$p = Start-Process -FilePath 'powershell.exe' -ArgumentList @('-NoProfile','-ExecutionPolicy','Bypass','-Command', \"{}\") -Verb RunAs -PassThru -Wait; exit $p.ExitCode",
-        inner.replace('"', "`\"")
+    // Inner script runs elevated; both layers use -EncodedCommand so `$`, quotes or
+    // backticks in the path are never expanded by PowerShell.
+    let inner = format!(
+        "{cmdlet} -ExclusionPath {}",
+        ps_quote(&pipelines_dir.display().to_string())
+    );
+    let outer = format!(
+        "$p = Start-Process -FilePath 'powershell.exe' -ArgumentList @('-NoProfile','-ExecutionPolicy','Bypass','-EncodedCommand','{}') -Verb RunAs -PassThru -Wait; exit $p.ExitCode",
+        ps_encode(&inner)
     );
     let mut cmd = Command::new("powershell.exe");
-    cmd.args(["-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", &ps]);
+    cmd.args([
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-EncodedCommand",
+        &ps_encode(&outer),
+    ]);
     #[cfg(windows)]
     cmd.creation_flags(CREATE_NO_WINDOW);
-    let status = cmd.status().context("solicitando elevação UAC para Windows Defender")?;
+    let status = cmd
+        .status()
+        .context("solicitando elevação UAC para Windows Defender")?;
     if !status.success() {
         anyhow::bail!("Exclusão do Windows Defender cancelada ou falhou.");
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn custom_pipeline_dir_clear_keeps_foreign_files() {
+        let root = std::env::temp_dir().join(format!("larp-cache-test-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        let custom = root.join("MyGames");
+        fs::create_dir_all(custom.join("blobs-windows-v1-abc")).unwrap();
+        fs::create_dir_all(custom.join("Other Game")).unwrap();
+        fs::write(custom.join("drawn-pipelines.txt"), b"x").unwrap();
+        fs::write(custom.join("warm-manifest-v1.bin"), b"x").unwrap();
+        fs::write(custom.join("notes.docx"), b"keep").unwrap();
+
+        let cfg = LauncherConfig {
+            pipeline_cache_dir: custom.display().to_string(),
+            larp_dir: root.join("Larp").display().to_string(),
+            ..LauncherConfig::default()
+        };
+        clear_cache(&cfg, false).unwrap();
+        assert!(!custom.join("blobs-windows-v1-abc").exists());
+        assert!(!custom.join("drawn-pipelines.txt").exists());
+        assert!(!custom.join("warm-manifest-v1.bin").exists());
+        assert!(custom.join("Other Game").is_dir());
+        assert!(custom.join("notes.docx").is_file());
+        let _ = fs::remove_dir_all(&root);
+    }
 }

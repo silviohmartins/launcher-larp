@@ -1,11 +1,13 @@
 import { Play, Square, Flame, Terminal, FastForward } from "lucide-react";
 import { useI18n } from "../i18n";
+import { useAsk } from "./ConfirmDialog";
 import type { HealthReport, LauncherConfig, PageId, ProcessStatus } from "../lib/types";
 
 export function LaunchDock({
   config,
   health,
   processStatus,
+  isInstalling,
   onUpdateConfig,
   onLaunch,
   onStop,
@@ -14,13 +16,26 @@ export function LaunchDock({
   config: LauncherConfig;
   health: HealthReport | null;
   processStatus: ProcessStatus;
-  onUpdateConfig: (next: LauncherConfig) => void;
+  isInstalling: boolean;
+  onUpdateConfig: (next: LauncherConfig) => Promise<unknown> | void;
   onLaunch: (preload: boolean) => void;
   onStop: () => void;
   onNavigate: (page: PageId) => void;
 }) {
   const { t } = useI18n();
-  const ready = Boolean(health?.readyToLaunch);
+  const ask = useAsk();
+  // Never start the game while an update is replacing files in the Larp folder.
+  const ready = Boolean(health?.readyToLaunch) && !isInstalling;
+
+  const requestStop = async () => {
+    const ok = await ask({
+      title: t("dock.confirmStopTitle"),
+      message: t("dock.confirmStopMessage"),
+      confirmLabel: t("dock.confirmStopAction"),
+      tone: "danger",
+    });
+    if (ok) onStop();
+  };
 
   return (
     <footer className="flex h-[68px] shrink-0 items-center border-t border-[var(--border-subtle)] bg-[var(--bg-dock)] px-5 lg:px-7">
@@ -187,7 +202,7 @@ export function LaunchDock({
               </button>
               <button
                 type="button"
-                onClick={onStop}
+                onClick={() => void requestStop()}
                 className="inline-flex h-11 items-center gap-2 rounded-lg border border-[#FF5C7C]/50 bg-[#3B1224] px-5 text-xs font-semibold text-[#FFD5DE] transition hover:bg-[#521832]"
               >
                 <Square className="h-3.5 w-3.5 fill-current" />

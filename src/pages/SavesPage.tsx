@@ -10,15 +10,23 @@ import {
 } from "lucide-react";
 import { useI18n } from "../i18n";
 import { api, formatBytes } from "../lib/tauri";
-import type { SavesOverview } from "../lib/types";
+import type { ProcessStatus, SavesOverview } from "../lib/types";
 import { PageHeader, SectionCard, StatusPill } from "../components/Field";
+import { useAsk } from "../components/ConfirmDialog";
 
 export function SavesPage({
+  processStatus,
+  isInstalling,
   onNotify,
 }: {
+  processStatus: ProcessStatus;
+  isInstalling: boolean;
   onNotify: (tone: "ok" | "error" | "info", text: string) => void;
 }) {
   const { t } = useI18n();
+  const ask = useAsk();
+  // Restoring or migrating while larp.exe runs would race the game writing its saves.
+  const locked = processStatus.running || isInstalling;
   const [data, setData] = useState<SavesOverview | null>(null);
   const [loading, setLoading] = useState(false);
   const [label, setLabel] = useState("");
@@ -45,7 +53,7 @@ export function SavesPage({
       const item = await api.backupSaves(label.trim() || undefined);
       setLabel("");
       await load();
-      onNotify("ok", `Backup criado: ${item.fileName}`);
+      onNotify("ok", `${t("saves.backupCreated")}: ${item.fileName}`);
     } catch (e) {
       onNotify("error", String(e));
     } finally {
@@ -54,11 +62,19 @@ export function SavesPage({
   };
 
   const handleRestore = async (zipPath: string, name: string) => {
+    if (locked) return;
+    const ok = await ask({
+      title: t("saves.confirmRestoreTitle"),
+      message: `${t("saves.confirmRestoreMessage")} ${name}`,
+      confirmLabel: t("saves.confirmRestoreAction"),
+      tone: "danger",
+    });
+    if (!ok) return;
     setBusy(true);
     try {
       await api.restoreSaves(zipPath);
       await load();
-      onNotify("ok", `Backup restaurado: ${name} (cópia de segurança pré-restauração criada).`);
+      onNotify("ok", t("saves.restoredToast").replace("{name}", name));
     } catch (e) {
       onNotify("error", String(e));
     } finally {
@@ -67,11 +83,19 @@ export function SavesPage({
   };
 
   const handleMigrate = async (srcDir: string, name: string) => {
+    if (locked) return;
+    const ok = await ask({
+      title: t("saves.confirmMigrateTitle"),
+      message: `${t("saves.confirmMigrateMessage")} ${name}`,
+      confirmLabel: t("saves.confirmMigrateAction"),
+      tone: "danger",
+    });
+    if (!ok) return;
     setBusy(true);
     try {
       await api.migrateSaves(srcDir);
       await load();
-      onNotify("ok", `Saves migrados com segurança de ${name} (saves\\ + storage\\).`);
+      onNotify("ok", t("saves.migratedToast").replace("{name}", name));
     } catch (e) {
       onNotify("error", String(e));
     } finally {
@@ -80,11 +104,17 @@ export function SavesPage({
   };
 
   const handleManualMigrate = async () => {
-    const folder = await api.pickFolder(
-      "Selecione a pasta contendo saves\\ e storage\\ (ex: 7952987A)"
-    );
-    if (!folder) return;
-    await handleMigrate(folder, folder);
+    try {
+      const folder = await api.pickFolder(t("saves.pickMigrateFolder"));
+      if (!folder) return;
+      await handleMigrate(folder, folder);
+    } catch (e) {
+      onNotify("error", String(e));
+    }
+  };
+
+  const openPath = (path: string, select = false) => {
+    api.openPath(path, select).catch((e) => onNotify("error", String(e)));
   };
 
   return (
@@ -97,7 +127,7 @@ export function SavesPage({
             {data && (
               <button
                 type="button"
-                onClick={() => api.openPath(data.dataDir, false)}
+                onClick={() => openPath(data.dataDir, false)}
                 className="dusk-btn-secondary inline-flex h-9 items-center gap-1.5 rounded-lg px-3 text-xs font-medium"
               >
                 <FolderOpen className="h-3.5 w-3.5" />
@@ -125,29 +155,29 @@ export function SavesPage({
       {/* Current save state + Migration */}
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
         <SectionCard
-          title={`Perfil Atual (${data?.titleId ?? "7952987A"})`}
+          title={`${t("saves.currentProfile")} (${data?.titleId ?? "7952987A"})`}
           subtitle={data?.dataDir}
           className="lg:col-span-7"
         >
           <div className="grid grid-cols-3 divide-x divide-[var(--border-subtle)] border-b border-[var(--border-subtle)] pb-4">
             <div className="pr-3">
-              <div className="text-[11px] text-[#A396C6]">Pasta saves\</div>
+              <div className="text-[11px] text-[#A396C6]">{t("saves.savesFolder")}</div>
               <div className="mt-1.5">
                 <StatusPill tone={data?.hasSaves ? "ok" : "warn"}>
-                  {data?.hasSaves ? `${data.savesFileCount} arquivos` : "Vazia"}
+                  {data?.hasSaves ? `${data.savesFileCount} ${t("saves.files")}` : t("saves.emptyFolder")}
                 </StatusPill>
               </div>
             </div>
             <div className="px-3">
-              <div className="text-[11px] text-[#A396C6]">Pasta storage\</div>
+              <div className="text-[11px] text-[#A396C6]">{t("saves.storageFolder")}</div>
               <div className="mt-1.5">
                 <StatusPill tone={data?.hasStorage ? "ok" : "warn"}>
-                  {data?.hasStorage ? `${data.storageFileCount} arquivos` : "Vazia"}
+                  {data?.hasStorage ? `${data.storageFileCount} ${t("saves.files")}` : t("saves.emptyFolder")}
                 </StatusPill>
               </div>
             </div>
             <div className="pl-3">
-              <div className="text-[11px] text-[#A396C6]">Tamanho / Atualizado</div>
+              <div className="text-[11px] text-[#A396C6]">{t("saves.sizeUpdated")}</div>
               <div className="tabular-nums mt-1 font-mono text-sm font-semibold text-[#FAF7FF]">
                 {formatBytes(data?.totalSizeBytes ?? 0)}
               </div>
@@ -162,7 +192,8 @@ export function SavesPage({
               type="text"
               value={label}
               onChange={(e) => setLabel(e.target.value)}
-              placeholder="Rótulo opcional (ex: antes-missao-5)"
+              aria-label={t("saves.backupLabel")}
+                placeholder={t("saves.labelPlaceholder")}
               className="field-control h-9 flex-1 px-3 text-xs"
             />
             <button
@@ -178,8 +209,8 @@ export function SavesPage({
         </SectionCard>
 
         <SectionCard
-          title="Migrar de Darner / VIctory / FoxHound"
-          subtitle="Auto-detecta perfis em %LOCALAPPDATA% ou permite escolher manualmente."
+          title={t("saves.migrateTitle")}
+          subtitle={t("saves.migrateSub")}
           className="lg:col-span-5"
         >
           <div className="space-y-3">
@@ -197,32 +228,32 @@ export function SavesPage({
                       </div>
                       <div className="mt-1.5 flex gap-1.5">
                         <StatusPill tone={src.hasSaves && src.hasStorage ? "ok" : "warn"}>
-                          {src.hasSaves && src.hasStorage ? "saves + storage OK" : "Incompleto"}
+                          {src.hasSaves && src.hasStorage ? "saves + storage OK" : t("saves.incomplete")}
                         </StatusPill>
                         <StatusPill tone="neutral">{formatBytes(src.sizeBytes)}</StatusPill>
                       </div>
                     </div>
                     <button
                       type="button"
-                      disabled={busy || !(src.hasSaves && src.hasStorage)}
+                      disabled={busy || locked || !(src.hasSaves && src.hasStorage)}
                       onClick={() => handleMigrate(src.path, src.name)}
                       className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-[#4CE4F2]/40 bg-[#4CE4F2]/12 px-2.5 py-1.5 text-[11px] font-semibold text-[#7CEEF8] transition hover:bg-[#4CE4F2]/20 disabled:opacity-40"
                     >
                       <ArrowRightLeft className="h-3.5 w-3.5" />
-                      Migrar
+                      {t("saves.confirmMigrateAction")}
                     </button>
                   </div>
                 ))}
               </div>
             ) : (
               <div className="rounded-lg border border-dashed border-[var(--border-subtle)] p-4 text-center text-xs text-[#A396C6]">
-                Nenhum perfil Darner / VIctory detectado automaticamente em %LOCALAPPDATA%.
+                {t("saves.noProfiles")}
               </div>
             )}
 
             <button
               type="button"
-              disabled={busy}
+              disabled={busy || locked}
               onClick={handleManualMigrate}
               className="dusk-btn-secondary h-9 w-full rounded-lg text-xs font-semibold"
             >
@@ -233,9 +264,9 @@ export function SavesPage({
       </div>
 
       {/* Backups history */}
-      <SectionCard title="Histórico de Backups ZIP">
+      <SectionCard title={t("saves.historyTitle")}>
         {!data || data.backups.length === 0 ? (
-          <div className="py-6 text-center text-xs text-[#A396C6]">Nenhum backup criado ainda.</div>
+          <div className="py-6 text-center text-xs text-[#A396C6]">{t("saves.noBackups")}</div>
         ) : (
           <div className="divide-y divide-[var(--border-subtle)]">
             {data.backups.map((b) => (
@@ -254,7 +285,8 @@ export function SavesPage({
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
-                    disabled={busy}
+                    disabled={busy || locked}
+                    title={locked ? t("common.lockedWhileRunning") : undefined}
                     onClick={() => handleRestore(b.path, b.fileName)}
                     className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[#FFBE55]/40 bg-[#FFBE55]/12 px-3 text-xs font-semibold text-[#FFD182] transition hover:bg-[#FFBE55]/20"
                   >
@@ -263,10 +295,10 @@ export function SavesPage({
                   </button>
                   <button
                     type="button"
-                    onClick={() => api.openPath(b.path, true)}
+                    onClick={() => openPath(b.path, true)}
                     className="dusk-btn-secondary flex h-8 w-8 items-center justify-center rounded-lg text-[#BFB3DE]"
-                    title="Mostrar no Explorer"
-                    aria-label={`Mostrar ${b.fileName} no Explorer`}
+                    title={t("saves.showInExplorer")}
+                    aria-label={t("saves.showFileInExplorer").replace("{name}", b.fileName)}
                   >
                     <FolderOpen className="h-3.5 w-3.5" />
                   </button>
@@ -277,7 +309,7 @@ export function SavesPage({
         )}
         <p className="mt-4 flex items-center gap-1.5 border-t border-[var(--border-subtle)] pt-3 text-[11.5px] text-[#A396C6]">
           <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-[#FFBE55]" />
-          Sempre feche o jogo completamente antes de restaurar ou migrar saves.
+          {t("saves.closeGameFirst")}
         </p>
       </SectionCard>
     </div>

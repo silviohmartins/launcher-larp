@@ -11,19 +11,25 @@ import {
 } from "lucide-react";
 import { useI18n } from "../i18n";
 import { api, formatBytes } from "../lib/tauri";
-import type { LauncherConfig, ModsOverview } from "../lib/types";
+import type { LauncherConfig, ModsOverview, ProcessStatus } from "../lib/types";
+import { useAsk } from "../components/ConfirmDialog";
 import { PageHeader, SectionCard, StatusPill, TextField, ToggleRow } from "../components/Field";
 
 export function ModsPage({
   config,
+  processStatus,
   onUpdateConfig,
   onNotify,
 }: {
   config: LauncherConfig;
-  onUpdateConfig: (next: LauncherConfig) => Promise<void>;
+  processStatus: ProcessStatus;
+  onUpdateConfig: (next: LauncherConfig) => Promise<unknown>;
   onNotify: (tone: "ok" | "error" | "info", text: string) => void;
 }) {
   const { t } = useI18n();
+  const ask = useAsk();
+  // larp.exe holds loaded mod DLLs open; changing them mid-session fails or does nothing.
+  const locked = processStatus.running;
   const [data, setData] = useState<ModsOverview | null>(null);
   const [loading, setLoading] = useState(false);
   const [draftEnv, setDraftEnv] = useState(config.envOptions);
@@ -32,6 +38,8 @@ export function ModsPage({
     setLoading(true);
     try {
       setData(await api.getModsOverview());
+    } catch (e) {
+      onNotify("error", String(e));
     } finally {
       setLoading(false);
     }
@@ -49,31 +57,38 @@ export function ModsPage({
     try {
       await api.toggleModEnabled(path, enabled);
       await load();
-      onNotify("ok", enabled ? "Mod ativado." : "Mod desativado (.disabled).");
+      onNotify("ok", enabled ? t("mods.enabledToast") : t("mods.disabledToast"));
     } catch (e) {
       onNotify("error", String(e));
     }
   };
 
   const handleAdd = async () => {
-    const file = await api.pickFile("Selecionar Mod (.dll / .asi)", [
-      { name: "Mods LARP", extensions: ["dll", "asi"] },
-    ]);
-    if (!file) return;
     try {
+      const file = await api.pickFile(t("mods.pickFile"), [
+        { name: t("mods.filterName"), extensions: ["dll", "asi"] },
+      ]);
+      if (!file) return;
       await api.installModFile(file);
       await load();
-      onNotify("ok", "Mod instalado em Larp\\mods\\.");
+      onNotify("ok", t("mods.installedToast"));
     } catch (e) {
       onNotify("error", String(e));
     }
   };
 
   const handleDelete = async (path: string, name: string) => {
+    const ok = await ask({
+      title: t("mods.confirmDeleteTitle"),
+      message: `${name} — ${t("mods.confirmDeleteMessage")}`,
+      confirmLabel: t("mods.deleteAction"),
+      tone: "danger",
+    });
+    if (!ok) return;
     try {
       await api.removeModFile(path);
       await load();
-      onNotify("info", `Mod removido: ${name}`);
+      onNotify("info", `${t("mods.removedToast")}: ${name}`);
     } catch (e) {
       onNotify("error", String(e));
     }
@@ -82,7 +97,7 @@ export function ModsPage({
   const saveLoaderFlags = async () => {
     try {
       await onUpdateConfig({ ...config, envOptions: draftEnv });
-      onNotify("ok", "Opções do carregador de mods salvas.");
+      onNotify("ok", t("mods.loaderSaved"));
     } catch (e) {
       onNotify("error", String(e));
     }
@@ -97,6 +112,7 @@ export function ModsPage({
           <>
             <button
               type="button"
+              disabled={locked}
               onClick={handleAdd}
               className="dusk-btn-primary inline-flex h-9 items-center gap-1.5 rounded-lg px-3.5 text-xs font-semibold"
             >
@@ -106,7 +122,7 @@ export function ModsPage({
             {data?.modsDir && (
               <button
                 type="button"
-                onClick={() => api.openPath(data.modsDir, false)}
+                onClick={() => api.openPath(data.modsDir, false).catch((e) => onNotify("error", String(e)))}
                 className="dusk-btn-secondary inline-flex h-9 items-center gap-1.5 rounded-lg px-3 text-xs font-medium"
               >
                 <FolderOpen className="h-3.5 w-3.5" />
@@ -126,13 +142,13 @@ export function ModsPage({
       />
 
       {/* Installed Mods list (hairline-divided, zero nested cards) */}
-      <SectionCard title="Mods & Trainers Instalados (.dll / .asi)">
+      <SectionCard title={t("mods.installedTitle")}>
         {!data || data.mods.length === 0 ? (
           <div className="flex flex-col items-center justify-center rounded-lg border border-dashed border-[var(--border-subtle)] py-8 text-center">
             <Puzzle className="mb-2 h-7 w-7 text-[#7E70A8]" />
             <p className="text-xs text-[#B9AED6]">{t("mods.empty")}</p>
             <p className="mt-1 text-[11px] text-[#9587BA]">
-              Exemplos suportados: WorldSmith, Z-ROX, Kerosene e trainers .asi/.dll.
+              {t("mods.examples")}
             </p>
           </div>
         ) : (
@@ -152,11 +168,11 @@ export function ModsPage({
                       {mod.name}.{mod.extension}
                     </span>
                     <StatusPill tone={mod.enabled ? "ok" : "neutral"}>
-                      {mod.enabled ? "Ativo" : "Desativado"}
+                      {mod.enabled ? t("mods.active") : t("common.off")}
                     </StatusPill>
                     {mod.delegatedToHost && (
                       <span
-                        title={`Na v1.3.0+, o larp.exe deixa arquivos .asi nesta pasta para o ${mod.delegatedToHost} carregar, evitando carregamento duplo.`}
+                        title={t("mods.delegatedHint").replace("{host}", mod.delegatedToHost)}
                       >
                         <StatusPill tone="info">via {mod.delegatedToHost}</StatusPill>
                       </span>
@@ -169,6 +185,7 @@ export function ModsPage({
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
+                    disabled={locked}
                     onClick={() => handleToggle(mod.path, !mod.enabled)}
                     className={`rounded-lg border px-3 py-1.5 text-xs font-semibold transition ${
                       mod.enabled
@@ -176,14 +193,15 @@ export function ModsPage({
                         : "border-[#3CE398]/40 bg-[#3CE398]/12 text-[#64F0B1] hover:bg-[#3CE398]/20"
                     }`}
                   >
-                    {mod.enabled ? "Desativar" : "Ativar"}
+                    {mod.enabled ? t("mods.disable") : t("mods.enable")}
                   </button>
                   <button
                     type="button"
+                    disabled={locked}
                     onClick={() => handleDelete(mod.path, mod.fileName)}
                     className="rounded-lg border border-[var(--border-subtle)] p-1.5 text-[#A396C6] transition hover:border-[#FF5C7C]/50 hover:text-[#FF8CA3]"
-                    title="Remover arquivo"
-                    aria-label={`Remover ${mod.fileName}`}
+                    title={t("mods.removeFile")}
+                    aria-label={`${t("mods.remove")} ${mod.fileName}`}
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>
@@ -210,35 +228,35 @@ export function ModsPage({
       >
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
           <ToggleRow
-            label="Z-ROX Controller Hold (Página Compartilhada)"
+            label={t("mods.trainerLabel")}
             badge="LARP_TRAINER=1"
-            hint="Pausa D-Pad / A / B / LB / RB no jogo ao navegar menus do trainer Z-ROX."
+            hint={t("mods.trainerHint")}
             checked={draftEnv.trainer}
             onChange={(v) => setDraftEnv((p) => ({ ...p, trainer: v }))}
           />
           <ToggleRow
-            label="Boot Limpo (Ignorar todos os Mods)"
+            label={t("mods.noModsLabel")}
             badge="LARP_NO_MODS=1"
-            hint="Desativa temporariamente o carregamento de Larp\mods\."
+            hint={t("mods.noModsHint")}
             checked={draftEnv.noMods}
             onChange={(v) => setDraftEnv((p) => ({ ...p, noMods: v }))}
           />
         </div>
         <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
           <TextField
-            label="Nome de Processo Simulado para Mods"
+            label={t("mods.hostNameLabel")}
             badge="LARP_HOST_NAME"
             mono
-            placeholder="ex: host.exe (opcional)"
-            hint="Para mods que verificam GetModuleFileNameW no DllMain."
+            placeholder={t("mods.hostNamePlaceholder")}
+            hint={t("mods.hostNameHint")}
             value={draftEnv.hostName}
             onChange={(v) => setDraftEnv((p) => ({ ...p, hostName: v }))}
           />
           <TextField
-            label="DLL Externa do MFG Unlocker (opcional)"
+            label={t("mods.mfgLabel")}
             badge="LARP_MFG_UNLOCKER_DLL"
             mono
-            placeholder="vazio = busca automática em mfg\"
+            placeholder={t("mods.mfgPlaceholder")}
             value={draftEnv.mfgUnlockerDll}
             onChange={(v) => setDraftEnv((p) => ({ ...p, mfgUnlockerDll: v }))}
           />

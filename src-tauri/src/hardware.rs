@@ -13,7 +13,14 @@ pub const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
 fn hidden_powershell(script: &str) -> Option<String> {
     let mut cmd = Command::new("powershell.exe");
-    cmd.args(["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", script]);
+    cmd.args([
+        "-NoProfile",
+        "-NonInteractive",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-Command",
+        script,
+    ]);
     #[cfg(windows)]
     cmd.creation_flags(CREATE_NO_WINDOW);
     let out = cmd.output().ok()?;
@@ -26,7 +33,11 @@ fn classify_vendor(name: &str) -> String {
         "nvidia".into()
     } else if lc.contains("amd") || lc.contains("radeon") {
         "amd".into()
-    } else if lc.contains("intel") || lc.contains("arc") || lc.contains("uhd") || lc.contains("iris") {
+    } else if lc.contains("intel")
+        || lc.contains("arc")
+        || lc.contains("uhd")
+        || lc.contains("iris")
+    {
         "intel".into()
     } else {
         "unknown".into()
@@ -99,7 +110,10 @@ $list | ConvertTo-Json -Compress
 
     parsed
         .into_iter()
-        .filter(|g| !g.name.to_ascii_lowercase().contains("virtual") && !g.name.to_ascii_lowercase().contains("parsec"))
+        .filter(|g| {
+            !g.name.to_ascii_lowercase().contains("virtual")
+                && !g.name.to_ascii_lowercase().contains("parsec")
+        })
         .map(|g| {
             let vendor = classify_vendor(&g.name);
             let integrated = is_integrated_gpu(&g.name, g.vram_mb);
@@ -202,14 +216,12 @@ pub fn collect_hardware_info(larp_dir: &Path, pipelines_dir: &Path) -> HardwareI
     let available_ram_mb = sys.available_memory() / (1024 * 1024);
     let pagefile_total_mb = sys.total_swap() / (1024 * 1024);
 
-    let (nv_shader_heap_mb, nv_profile_raw) = if primary_gpu
-        .as_ref()
-        .is_some_and(|g| g.vendor == "nvidia")
-    {
-        query_nv_profile(larp_dir)
-    } else {
-        (None, String::new())
-    };
+    let (nv_shader_heap_mb, nv_profile_raw) =
+        if primary_gpu.as_ref().is_some_and(|g| g.vendor == "nvidia") {
+            query_nv_profile(larp_dir)
+        } else {
+            (None, String::new())
+        };
 
     let defender_excluded = check_defender_exclusion(pipelines_dir);
     let conflicting_processes = scan_conflicting_processes(&sys);

@@ -3,6 +3,7 @@ import { Minus, Square, Copy, X } from "lucide-react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import gtaLogo from "../assets/gta6-logo.png";
 import { useI18n } from "../i18n";
+import { useAsk } from "./ConfirmDialog";
 import type { BuildInfo, ProcessStatus } from "../lib/types";
 
 function isTauriRuntime(): boolean {
@@ -12,16 +13,20 @@ function isTauriRuntime(): boolean {
 export function TitleBar({
   build,
   processStatus,
+  isInstalling,
 }: {
   build: BuildInfo;
   processStatus: ProcessStatus;
+  isInstalling: boolean;
 }) {
   const { t } = useI18n();
+  const ask = useAsk();
   const [maximized, setMaximized] = useState(false);
 
   useEffect(() => {
     if (!isTauriRuntime()) return;
     let unlisten: (() => void) | undefined;
+    let active = true;
     const win = getCurrentWindow();
 
     win
@@ -38,11 +43,14 @@ export function TitleBar({
         }
       })
       .then((fn) => {
-        unlisten = fn;
+        // Cleanup may already have run (StrictMode double-mount): release at once.
+        if (active) unlisten = fn;
+        else fn();
       })
       .catch(() => {});
 
     return () => {
+      active = false;
       if (unlisten) unlisten();
     };
   }, []);
@@ -59,8 +67,25 @@ export function TitleBar({
     setMaximized(await win.isMaximized());
   };
 
-  const handleClose = () => {
+  const handleClose = async () => {
     if (!isTauriRuntime()) return;
+    if (isInstalling) {
+      // The backend also refuses to close mid-update; say why instead of doing nothing.
+      await ask({
+        title: t("titlebar.closeBlockedTitle"),
+        message: t("app.closeBlockedInstalling"),
+        confirmLabel: t("common.close"),
+      });
+      return;
+    }
+    if (processStatus.running) {
+      const ok = await ask({
+        title: t("titlebar.confirmCloseTitle"),
+        message: t("titlebar.confirmCloseMessage"),
+        confirmLabel: t("titlebar.confirmCloseAction"),
+      });
+      if (!ok) return;
+    }
     void getCurrentWindow().close();
   };
 
@@ -71,7 +96,6 @@ export function TitleBar({
 
       <div
         data-tauri-drag-region
-        onDoubleClick={handleToggleMaximize}
         className="flex h-[38px] items-center justify-between border-b border-[var(--border-subtle)] pl-3.5"
       >
         <div
@@ -80,7 +104,7 @@ export function TitleBar({
         >
           <img
             src={gtaLogo}
-            alt="Grand Theft Auto VI"
+            alt={t("app.name")}
             className="pointer-events-none h-5 w-auto object-contain"
           />
           <span
@@ -107,7 +131,7 @@ export function TitleBar({
           {import.meta.env.DEV && !isTauriRuntime() && (
             <span
               className="rounded border border-[#FFBE55]/45 bg-[#FFBE55]/14 px-1.5 py-0.5 font-mono text-[10px] font-semibold tracking-wider text-[#FFD182]"
-              title="Dados sintéticos de pré-visualização fora do runtime Tauri"
+              title={t("shell.devPreviewHint")}
             >
               DEV PREVIEW
             </span>
@@ -148,7 +172,7 @@ export function TitleBar({
           </button>
           <button
             type="button"
-            onClick={handleClose}
+            onClick={() => void handleClose()}
             aria-label={t("dash.winClose")}
             title={t("dash.winClose")}
             className="flex w-11 items-center justify-center text-[#B3A6D4] transition hover:bg-[#D92D4E] hover:text-white"

@@ -33,6 +33,8 @@ let previewConfig: LauncherConfig = {
   discordRpcEnabled: true,
   discordRpcShowIdle: true,
   discordRpcLargeImage: "",
+  autoZipLogsOnCrash: true,
+  includePrereleases: false,
   envOptions: {
     streamBudgetMb: null,
     cardBudgetMb: null,

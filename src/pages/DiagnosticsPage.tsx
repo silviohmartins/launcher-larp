@@ -141,7 +141,7 @@ export function DiagnosticsPage({
 
       {/* Live play.log console */}
       <SectionCard
-        title={`play.log ${processStatus.running ? "(Ao vivo)" : ""}`}
+        title={`play.log ${processStatus.running ? t("diag.live") : ""}`}
         subtitle={processStatus.logPath || `${config.larpDir}\\logs\\play.log`}
         action={
           <div className="flex flex-wrap items-center gap-2">
@@ -151,7 +151,7 @@ export function DiagnosticsPage({
                 type="text"
                 value={filter}
                 onChange={(e) => setFilter(e.target.value)}
-                placeholder="Filtrar log..."
+                placeholder={t("diag.filterPlaceholder")}
                 className="field-control h-8 w-44 pr-2.5 pl-8 text-xs"
               />
             </div>
@@ -198,7 +198,7 @@ export function DiagnosticsPage({
         >
           {filtered.length === 0 ? (
             <div className="flex h-full items-center justify-center text-[#8D80B2]">
-              Sem linhas de log. Inicie o jogo ou clique em recarregar play.log do disco.
+              {t("diag.noLogLines")}
             </div>
           ) : (
             filtered.map((item, i) => {
@@ -222,7 +222,7 @@ export function DiagnosticsPage({
           )}
         </div>
         <div className="mt-2.5 flex items-center justify-between text-[11.5px] text-[#A396C6]">
-          <span className="tabular-nums font-mono">{filtered.length} linhas exibidas</span>
+          <span className="tabular-nums font-mono">{t("diag.linesShown").replace("{n}", String(filtered.length))}</span>
           <label className="flex cursor-pointer items-center gap-1.5">
             <input
               type="checkbox"
@@ -230,7 +230,7 @@ export function DiagnosticsPage({
               onChange={(e) => setAutoScroll(e.target.checked)}
               className="accent-[#E12D87]"
             />
-            Auto-scroll
+            {t("diag.autoScroll")}
           </label>
         </div>
       </SectionCard>
@@ -239,21 +239,21 @@ export function DiagnosticsPage({
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
         <SectionCard
           title={t("diag.nvProfileTitle")}
-          subtitle="Previne crash 0x887A0005 (Device Removed) sem precisar do NVIDIA Profile Inspector."
+          subtitle={t("diag.nvProfileHint")}
           className="lg:col-span-5"
         >
           <div className="space-y-3.5">
             <div className="border-b border-[var(--border-subtle)] pb-3 font-mono text-xs">
               <div className="flex items-center justify-between">
-                <span className="text-[#A396C6]">Status atual:</span>
+                <span className="text-[#A396C6]">{t("diag.currentStatus")}</span>
                 {!isNvidia ? (
-                  <StatusPill tone="neutral">GPU não-NVIDIA</StatusPill>
+                  <StatusPill tone="neutral">{t("diag.nonNvidia")}</StatusPill>
                 ) : hardware?.nvShaderHeapMb != null ? (
                   <StatusPill tone={hardware.nvShaderHeapMb >= 1024 ? "ok" : "warn"}>
                     {hardware.nvShaderHeapMb} MiB
                   </StatusPill>
                 ) : (
-                  <StatusPill tone="warn">Padrão (512 MiB)</StatusPill>
+                  <StatusPill tone="warn">{t("diag.nvHeapDefault")}</StatusPill>
                 )}
               </div>
               {hardware?.nvProfileRaw && (
@@ -286,14 +286,14 @@ export function DiagnosticsPage({
               onClick={() => onApplyNvProfile(null, true)}
               className="h-8 w-full rounded-lg border border-[var(--border-subtle)] bg-transparent text-xs text-[#A396C6] transition hover:border-[#FF5C7C]/50 hover:text-[#FF99AE]"
             >
-              Remover perfil "Larp (shader heap)" (Admin)
+              {t("diag.removeNvProfile")}
             </button>
           </div>
         </SectionCard>
 
         <SectionCard
           title={t("diag.bisectTitle")}
-          subtitle="Switches oficiais para diagnosticar Device Removed (0x887A0005), hangs e shaders problemáticos."
+          subtitle={t("diag.bisectHint")}
           className="lg:col-span-7"
           action={
             <button
@@ -307,72 +307,79 @@ export function DiagnosticsPage({
         >
           <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
             <ToggleRow
+              label={t("diag.autoZipLogs")}
+              badge="larp.exe zip-logs"
+              hint={t("diag.autoZipLogsHint")}
+              checked={config.autoZipLogsOnCrash}
+              onChange={(v) => onUpdateConfig({ ...config, autoZipLogsOnCrash: v })}
+            />
+            <ToggleRow
               label="D3D12 DRED Breadcrumbs"
               badge="LARP_D3D12_DRED=1"
-              hint="Registra o comando exato e endereço de falha em Device Removed."
+              hint={t("diag.dredHint")}
               checked={config.bisectOptions.d3d12Dred}
               onChange={(v) => setBisect("d3d12Dred", v)}
             />
             <ToggleRow
               label="D3D12 Debug Layer"
               badge="LARP_D3D12_DEBUG=1"
-              hint="Requer Graphics Tools do Windows (alto impacto de FPS)."
+              hint={t("diag.debugLayerHint")}
               checked={config.bisectOptions.d3d12Debug}
               onChange={(v) => setBisect("d3d12Debug", v)}
             />
             <ToggleRow
-              label="Desativar Agility SDK"
+              label={t("diag.disableAgility")}
               badge="LARP_AGILITY=0"
-              hint="Usa D3D12 do Windows em vez de bin\D3D12\D3D12Core.dll."
+              hint={t("diag.disableAgilityHint")}
               checked={config.bisectOptions.disableAgility}
               onChange={(v) => setBisect("disableAgility", v)}
             />
             <ToggleRow
-              label="Desativar Byte Views"
+              label={t("diag.disableByteViews")}
               badge="LARP_BYTE_VIEWS=0"
-              hint="Fallback para views por elemento (bisect de 0x887A0005)."
+              hint={t("diag.disableByteViewsHint")}
               checked={config.bisectOptions.disableByteViews}
               onChange={(v) => setBisect("disableByteViews", v)}
             />
             <ToggleRow
-              label="Desativar Shader Replace"
+              label={t("diag.disableShaderReplace")}
               badge="LARP_SHADER_REPLACE=0"
-              hint="Ignora bin\shader-replace\ e usa apenas shaders traduzidos."
+              hint={t("diag.disableShaderReplaceHint")}
               checked={config.bisectOptions.disableShaderReplace}
               onChange={(v) => setBisect("disableShaderReplace", v)}
             />
             <ToggleRow
-              label="Desativar Blobs em Disco"
+              label={t("diag.disablePipelineBlobs")}
               badge="LARP_PIPELINE_BLOBS=0"
-              hint="Recompila PSOs na memória sem ler blobs-* em disco."
+              hint={t("diag.disablePipelineBlobsHint")}
               checked={config.bisectOptions.disablePipelineBlobs}
               onChange={(v) => setBisect("disablePipelineBlobs", v)}
             />
             <ToggleRow
-              label="Não Pular Command Lists Intocadas (v1.3.0)"
+              label={t("diag.disableSkipUntouched")}
               badge="LARP_OPT_SKIP_UNTOUCHED_LISTS=0"
-              hint="Bisect da otimização do caminho de submit (#3986)."
+              hint={t("diag.disableSkipUntouchedHint")}
               checked={config.bisectOptions.disableSkipUntouchedLists}
               onChange={(v) => setBisect("disableSkipUntouchedLists", v)}
             />
             <ToggleRow
-              label="Stacks no Watchdog Kill"
+              label={t("diag.stacksAtKill")}
               badge="LARP_STACKS_AT_KILL=1"
-              hint="Imprime stack de todas as threads se travar por 30s."
+              hint={t("diag.stacksAtKillHint")}
               checked={config.bisectOptions.stacksAtKill}
               onChange={(v) => setBisect("stacksAtKill", v)}
             />
             <ToggleRow
-              label="Desativar Watchdog 30s"
+              label={t("diag.disableWatchdog")}
               badge="LARP_TITLE_WATCHDOG=0"
-              hint="Impede encerramento após 30s de compilação pesada."
+              hint={t("diag.disableWatchdogHint")}
               checked={config.bisectOptions.disableWatchdog}
               onChange={(v) => setBisect("disableWatchdog", v)}
             />
             <ToggleRow
-              label="Permitir GPU sem DXR (Teste)"
+              label={t("diag.allowNoRt")}
               badge="LARP_ALLOW_NO_RT=1"
-              hint="Ignora o exit 78 em GPUs DXR tier 0.0 (espera-se travamento em cenas 3D)."
+              hint={t("diag.allowNoRtHint")}
               checked={config.bisectOptions.allowNoRt}
               onChange={(v) => setBisect("allowNoRt", v)}
             />
@@ -380,17 +387,17 @@ export function DiagnosticsPage({
 
           <div className="mt-4 grid grid-cols-1 gap-3 border-t border-[var(--border-subtle)] pt-4 sm:grid-cols-2">
             <TextField
-              label="Ignorar hashes de shaders"
+              label={t("diag.leaveOutHashes")}
               badge="LARP_LEAVE_OUT"
               mono
-              placeholder="ex: cad3ecfdcdcf2a7d,191ecaed66eea3b1"
+              placeholder={t("diag.leaveOutHashesPlaceholder")}
               value={config.bisectOptions.leaveOutHashes}
               onChange={(v) => setBisect("leaveOutHashes", v)}
             />
             <div className="flex items-end">
               <div className="w-full">
                 <ToggleRow
-                  label="Imports não implementados = 0"
+                  label={t("diag.unimplementedZero")}
                   badge="--unimplemented zero"
                   checked={config.bisectOptions.unimplementedZero}
                   onChange={(v) => setBisect("unimplementedZero", v)}
@@ -405,7 +412,7 @@ export function DiagnosticsPage({
             config.bisectOptions.allowNoRt) && (
             <div className="mt-3 flex items-center gap-2 rounded-lg border border-[#FFBE55]/35 bg-[#FFBE55]/10 px-3 py-2 text-xs text-[#FFD182]">
               <ShieldAlert className="h-4 w-4 shrink-0 text-[#FFBE55]" />
-              Modo bisect ativo — lembre de restaurar após concluir o diagnóstico.
+              {t("diag.bisectActive")}
             </div>
           )}
         </SectionCard>

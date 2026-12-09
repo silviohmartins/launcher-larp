@@ -81,8 +81,7 @@ impl IniDoc {
             let mut idx = 0usize;
             self.lines.retain(|l| {
                 let keep = idx == last_idx
-                    || !Self::parse_entry(l)
-                        .is_some_and(|(k, _)| k.eq_ignore_ascii_case(key));
+                    || !Self::parse_entry(l).is_some_and(|(k, _)| k.eq_ignore_ascii_case(key));
                 idx += 1;
                 keep
             });
@@ -235,7 +234,11 @@ pub fn write_native_settings(title_data_dir: &Path, s: &NativeLarpSettings) -> R
         ("sync_interval", &s.sync_interval),
     ];
     for (k, v) in picture_pairs {
-        let val = if v.trim().is_empty() { "default" } else { v.trim() };
+        let val = if v.trim().is_empty() {
+            "default"
+        } else {
+            v.trim()
+        };
         // Only insert key if already present or non-default to keep fresh files clean
         if doc.get(k).is_some() || val != "default" {
             doc.set(k, val, Some("picture"));
@@ -243,13 +246,20 @@ pub fn write_native_settings(title_data_dir: &Path, s: &NativeLarpSettings) -> R
     }
 
     let untested_pairs: [(&str, &str); 4] = [
-        ("directional_screen_space_shadow_quality", &s.directional_screen_space_shadow_quality),
+        (
+            "directional_screen_space_shadow_quality",
+            &s.directional_screen_space_shadow_quality,
+        ),
         ("rt_directional_shadows", &s.rt_directional_shadows),
         ("rt_local_shadows", &s.rt_local_shadows),
         ("shadow_soft_shadows", &s.shadow_soft_shadows),
     ];
     for (k, v) in untested_pairs {
-        let val = if v.trim().is_empty() { "default" } else { v.trim() };
+        let val = if v.trim().is_empty() {
+            "default"
+        } else {
+            v.trim()
+        };
         if doc.get(k).is_some() || val != "default" {
             doc.set(k, val, Some("untested"));
         }
@@ -260,7 +270,11 @@ pub fn write_native_settings(title_data_dir: &Path, s: &NativeLarpSettings) -> R
         ("keep_graphics_pipelines", &s.keep_graphics_pipelines),
     ];
     for (k, v) in layer_pairs {
-        let val = if v.trim().is_empty() { "default" } else { v.trim() };
+        let val = if v.trim().is_empty() {
+            "default"
+        } else {
+            v.trim()
+        };
         if doc.get(k).is_some() || val != "default" {
             doc.set(k, val, Some("layer"));
         }
@@ -488,13 +502,25 @@ pub fn write_controls_ini(
     doc.set("sensitivity", &cfg.sensitivity, None);
     doc.set("ads_sensitivity", &cfg.ads_sensitivity, None);
     doc.set("invert_y", if cfg.invert_y { "1" } else { "0" }, None);
-    doc.set("wheel_invert", if cfg.wheel_invert { "1" } else { "0" }, None);
+    doc.set(
+        "wheel_invert",
+        if cfg.wheel_invert { "1" } else { "0" },
+        None,
+    );
     doc.set("vehicle_auto_center", &cfg.vehicle_auto_center, None);
-    doc.set("keyboard_driving", if cfg.keyboard_driving { "1" } else { "0" }, None);
+    doc.set(
+        "keyboard_driving",
+        if cfg.keyboard_driving { "1" } else { "0" },
+        None,
+    );
     doc.set("lmb_melee", if cfg.lmb_melee { "1" } else { "0" }, None);
     doc.set("walk_scale", &cfg.walk_scale, None);
     doc.set("stick_drag_range", &cfg.stick_drag_range, None);
-    doc.set("flight_mouse", if cfg.flight_mouse { "1" } else { "0" }, None);
+    doc.set(
+        "flight_mouse",
+        if cfg.flight_mouse { "1" } else { "0" },
+        None,
+    );
 
     for (k, v) in &cfg.bindings {
         let trimmed = v.trim();
@@ -584,21 +610,39 @@ pub fn export_f10_bundle(
     out.push_str("\r\n[controls]\r\n");
     out.push_str(&format!("profile = {}\r\n", controls.profile));
     out.push_str(&format!("sensitivity = {}\r\n", controls.sensitivity));
-    out.push_str(&format!("ads_sensitivity = {}\r\n", controls.ads_sensitivity));
-    out.push_str(&format!("invert_y = {}\r\n", if controls.invert_y { "1" } else { "0" }));
+    out.push_str(&format!(
+        "ads_sensitivity = {}\r\n",
+        controls.ads_sensitivity
+    ));
+    out.push_str(&format!(
+        "invert_y = {}\r\n",
+        if controls.invert_y { "1" } else { "0" }
+    ));
     out.push_str(&format!(
         "wheel_invert = {}\r\n",
         if controls.wheel_invert { "1" } else { "0" }
     ));
-    out.push_str(&format!("vehicle_auto_center = {}\r\n", controls.vehicle_auto_center));
+    out.push_str(&format!(
+        "vehicle_auto_center = {}\r\n",
+        controls.vehicle_auto_center
+    ));
     out.push_str(&format!(
         "keyboard_driving = {}\r\n",
         if controls.keyboard_driving { "1" } else { "0" }
     ));
-    out.push_str(&format!("lmb_melee = {}\r\n", if controls.lmb_melee { "1" } else { "0" }));
+    out.push_str(&format!(
+        "lmb_melee = {}\r\n",
+        if controls.lmb_melee { "1" } else { "0" }
+    ));
     out.push_str(&format!("walk_scale = {}\r\n", controls.walk_scale));
-    out.push_str(&format!("stick_drag_range = {}\r\n", controls.stick_drag_range));
-    out.push_str(&format!("flight_mouse = {}\r\n", if controls.flight_mouse { "1" } else { "0" }));
+    out.push_str(&format!(
+        "stick_drag_range = {}\r\n",
+        controls.stick_drag_range
+    ));
+    out.push_str(&format!(
+        "flight_mouse = {}\r\n",
+        if controls.flight_mouse { "1" } else { "0" }
+    ));
     if controls.profile == "custom" {
         for (k, v) in &controls.bindings {
             if !v.trim().is_empty() {
@@ -639,7 +683,9 @@ pub fn import_f10_bundle(
             section = sec.trim().to_ascii_lowercase();
             continue;
         }
-        let Some((k, v)) = t.split_once('=') else { continue };
+        let Some((k, v)) = t.split_once('=') else {
+            continue;
+        };
         let key = k.trim().to_ascii_lowercase();
         let val = v.trim().to_owned();
 
@@ -728,62 +774,62 @@ pub fn import_f10_bundle(
                     applied += 1;
                 }
             }
-            "controls" => {
-                match key.as_str() {
-                    "profile" => {
-                        controls.profile = val.to_ascii_lowercase();
-                        applied += 1;
-                    }
-                    "sensitivity" => {
-                        controls.sensitivity = val;
-                        applied += 1;
-                    }
-                    "ads_sensitivity" => {
-                        controls.ads_sensitivity = val;
-                        applied += 1;
-                    }
-                    "invert_y" => {
-                        controls.invert_y = matches!(val.to_ascii_lowercase().as_str(), "1" | "on" | "true");
-                        applied += 1;
-                    }
-                    "wheel_invert" => {
-                        controls.wheel_invert = matches!(val.to_ascii_lowercase().as_str(), "1" | "on" | "true");
-                        applied += 1;
-                    }
-                    "vehicle_auto_center" => {
-                        controls.vehicle_auto_center = val.to_ascii_lowercase();
-                        applied += 1;
-                    }
-                    "keyboard_driving" => {
-                        controls.keyboard_driving =
-                            matches!(val.to_ascii_lowercase().as_str(), "1" | "on" | "true");
-                        applied += 1;
-                    }
-                    "lmb_melee" => {
-                        controls.lmb_melee =
-                            matches!(val.to_ascii_lowercase().as_str(), "1" | "on" | "true");
-                        applied += 1;
-                    }
-                    "walk_scale" => {
-                        controls.walk_scale = val;
-                        applied += 1;
-                    }
-                    "stick_drag_range" => {
-                        controls.stick_drag_range = val;
-                        applied += 1;
-                    }
-                    "flight_mouse" => {
-                        controls.flight_mouse =
-                            matches!(val.to_ascii_lowercase().as_str(), "1" | "on" | "true");
-                        applied += 1;
-                    }
-                    other if controls.bindings.contains_key(other) => {
-                        controls.bindings.insert(other.to_owned(), val);
-                        applied += 1;
-                    }
-                    _ => {}
+            "controls" => match key.as_str() {
+                "profile" => {
+                    controls.profile = val.to_ascii_lowercase();
+                    applied += 1;
                 }
-            }
+                "sensitivity" => {
+                    controls.sensitivity = val;
+                    applied += 1;
+                }
+                "ads_sensitivity" => {
+                    controls.ads_sensitivity = val;
+                    applied += 1;
+                }
+                "invert_y" => {
+                    controls.invert_y =
+                        matches!(val.to_ascii_lowercase().as_str(), "1" | "on" | "true");
+                    applied += 1;
+                }
+                "wheel_invert" => {
+                    controls.wheel_invert =
+                        matches!(val.to_ascii_lowercase().as_str(), "1" | "on" | "true");
+                    applied += 1;
+                }
+                "vehicle_auto_center" => {
+                    controls.vehicle_auto_center = val.to_ascii_lowercase();
+                    applied += 1;
+                }
+                "keyboard_driving" => {
+                    controls.keyboard_driving =
+                        matches!(val.to_ascii_lowercase().as_str(), "1" | "on" | "true");
+                    applied += 1;
+                }
+                "lmb_melee" => {
+                    controls.lmb_melee =
+                        matches!(val.to_ascii_lowercase().as_str(), "1" | "on" | "true");
+                    applied += 1;
+                }
+                "walk_scale" => {
+                    controls.walk_scale = val;
+                    applied += 1;
+                }
+                "stick_drag_range" => {
+                    controls.stick_drag_range = val;
+                    applied += 1;
+                }
+                "flight_mouse" => {
+                    controls.flight_mouse =
+                        matches!(val.to_ascii_lowercase().as_str(), "1" | "on" | "true");
+                    applied += 1;
+                }
+                other if controls.bindings.contains_key(other) => {
+                    controls.bindings.insert(other.to_owned(), val);
+                    applied += 1;
+                }
+                _ => {}
+            },
             _ => {}
         }
     }
@@ -816,7 +862,13 @@ mod tests {
         let mut dup = IniDoc::parse("sensitivity = 0.5\nsensitivity = 1.5\n");
         assert_eq!(dup.get("sensitivity").as_deref(), Some("1.5"));
         dup.set("sensitivity", "2.0", None);
-        assert_eq!(dup.lines.iter().filter(|l| l.contains("sensitivity")).count(), 1);
+        assert_eq!(
+            dup.lines
+                .iter()
+                .filter(|l| l.contains("sensitivity"))
+                .count(),
+            1
+        );
         assert_eq!(dup.get("sensitivity").as_deref(), Some("2.0"));
     }
 
@@ -857,8 +909,14 @@ mod tests {
         assert_eq!(imported_n.menu_ds_lightbar, "blue");
         assert_eq!(imported_n.menu_haptics_gain, "10");
         assert!(imported_c.keyboard_driving);
-        assert_eq!(imported_c.bindings.get("move_up").map(String::as_str), Some("W, NUM8"));
-        assert_eq!(imported_c.bindings.get("melee").map(String::as_str), Some("MOUSE4"));
+        assert_eq!(
+            imported_c.bindings.get("move_up").map(String::as_str),
+            Some("W, NUM8")
+        );
+        assert_eq!(
+            imported_c.bindings.get("melee").map(String::as_str),
+            Some("MOUSE4")
+        );
 
         let _ = fs::remove_dir_all(&dir);
     }
@@ -870,11 +928,18 @@ mod tests {
         let larp_dir = root.join("Larp");
         let title_dir = larp_dir.join("data").join("7952987A");
         fs::create_dir_all(&title_dir).unwrap();
-        fs::write(title_dir.join("controls.ini"), "move_up = W, UP\nkeyboard_driving = 1\n").unwrap();
+        fs::write(
+            title_dir.join("controls.ini"),
+            "move_up = W, UP\nkeyboard_driving = 1\n",
+        )
+        .unwrap();
 
         let ctrl = read_controls_ini(&larp_dir, &title_dir);
         assert!(ctrl.exists);
-        assert_eq!(ctrl.bindings.get("move_up").map(String::as_str), Some("W, UP"));
+        assert_eq!(
+            ctrl.bindings.get("move_up").map(String::as_str),
+            Some("W, UP")
+        );
         assert!(ctrl.keyboard_driving);
 
         // NVIDIA build must NOT get fsr_fg_version in options.ini (launch.ps1 throws on unknown keys).
@@ -894,14 +959,37 @@ mod tests {
     #[test]
     fn classic_pc_flight_bindings_match_v130() {
         let b = classic_pc_bindings();
-        assert_eq!(b.get("flight_throttle_up").map(String::as_str), Some("W, NUMADD"));
-        assert_eq!(b.get("flight_throttle_down").map(String::as_str), Some("S, NUMSUBTRACT"));
-        assert_eq!(b.get("flight_yaw_left").map(String::as_str), Some("A, NUM7"));
-        assert_eq!(b.get("flight_yaw_right").map(String::as_str), Some("D, NUM9"));
-        assert_eq!(b.get("flight_pitch_down").map(String::as_str), Some("NUM8, I"));
-        assert_eq!(b.get("flight_pitch_up").map(String::as_str), Some("NUM5, K"));
-        assert_eq!(b.get("flight_roll_left").map(String::as_str), Some("NUM4, J"));
-        assert_eq!(b.get("flight_roll_right").map(String::as_str), Some("NUM6, L"));
+        assert_eq!(
+            b.get("flight_throttle_up").map(String::as_str),
+            Some("W, NUMADD")
+        );
+        assert_eq!(
+            b.get("flight_throttle_down").map(String::as_str),
+            Some("S, NUMSUBTRACT")
+        );
+        assert_eq!(
+            b.get("flight_yaw_left").map(String::as_str),
+            Some("A, NUM7")
+        );
+        assert_eq!(
+            b.get("flight_yaw_right").map(String::as_str),
+            Some("D, NUM9")
+        );
+        assert_eq!(
+            b.get("flight_pitch_down").map(String::as_str),
+            Some("NUM8, I")
+        );
+        assert_eq!(
+            b.get("flight_pitch_up").map(String::as_str),
+            Some("NUM5, K")
+        );
+        assert_eq!(
+            b.get("flight_roll_left").map(String::as_str),
+            Some("NUM4, J")
+        );
+        assert_eq!(
+            b.get("flight_roll_right").map(String::as_str),
+            Some("NUM6, L")
+        );
     }
 }
-

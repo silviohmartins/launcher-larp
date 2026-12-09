@@ -1,5 +1,6 @@
-import React from "react";
+import React, { useEffect, useId, useState } from "react";
 import { FolderOpen } from "lucide-react";
+import { useI18n } from "../i18n";
 
 export function PageHeader({
   title,
@@ -131,10 +132,13 @@ export function SelectField({
   options: { value: string; label: string }[];
   onChange: (val: string) => void;
 }) {
+  const id = useId();
   return (
     <div className="flex h-full flex-col justify-between gap-1.5">
       <div className="flex items-start justify-between gap-2">
-        <span className="text-xs leading-snug font-medium text-[#D6CEEC]">{label}</span>
+        <label htmlFor={id} className="text-xs leading-snug font-medium text-[#D6CEEC]">
+          {label}
+        </label>
         {badge && (
           <span className="shrink-0 rounded bg-[#211A3D] px-1.5 py-0.5 font-mono text-[10px] text-[#BFB3DE]">
             {badge}
@@ -143,6 +147,8 @@ export function SelectField({
       </div>
       <div className="space-y-1">
         <select
+          id={id}
+          aria-describedby={hint ? `${id}-hint` : undefined}
           value={value}
           onChange={(e) => onChange(e.target.value)}
           className="field-control field-select h-9 w-full pr-8 pl-2.5 text-[13px]"
@@ -153,7 +159,11 @@ export function SelectField({
             </option>
           ))}
         </select>
-        {hint && <p className="text-[11px] leading-snug text-[#A396C6]">{hint}</p>}
+        {hint && (
+          <p id={`${id}-hint`} className="text-[11px] leading-snug text-[#A396C6]">
+            {hint}
+          </p>
+        )}
       </div>
     </div>
   );
@@ -178,10 +188,13 @@ export function TextField({
   mono?: boolean;
   onChange: (val: string) => void;
 }) {
+  const id = useId();
   return (
     <div className="flex h-full flex-col justify-between gap-1.5">
       <div className="flex items-start justify-between gap-2">
-        <span className="text-xs leading-snug font-medium text-[#D6CEEC]">{label}</span>
+        <label htmlFor={id} className="text-xs leading-snug font-medium text-[#D6CEEC]">
+          {label}
+        </label>
         {badge && (
           <span className="shrink-0 rounded bg-[#211A3D] px-1.5 py-0.5 font-mono text-[10px] text-[#BFB3DE]">
             {badge}
@@ -190,13 +203,19 @@ export function TextField({
       </div>
       <div className="space-y-1">
         <input
+          id={id}
+          aria-describedby={hint ? `${id}-hint` : undefined}
           type={type}
           value={value}
           placeholder={placeholder}
           onChange={(e) => onChange(e.target.value)}
           className={`field-control h-9 w-full px-3 text-[13px] ${mono ? "font-mono text-xs" : ""}`}
         />
-        {hint && <p className="text-[11px] leading-snug text-[#A396C6]">{hint}</p>}
+        {hint && (
+          <p id={`${id}-hint`} className="text-[11px] leading-snug text-[#A396C6]">
+            {hint}
+          </p>
+        )}
       </div>
     </div>
   );
@@ -209,8 +228,8 @@ export function PathField({
   onChange,
   onPick,
   onOpen,
-  browseLabel = "Selecionar...",
-  openLabel = "Abrir no Explorer",
+  browseLabel,
+  openLabel,
 }: {
   label: string;
   value: string;
@@ -221,15 +240,34 @@ export function PathField({
   browseLabel?: string;
   openLabel?: string;
 }) {
+  const { t } = useI18n();
+  const browseText = browseLabel ?? t("common.browse");
+  const openText = openLabel ?? t("common.openExplorer");
+  const id = useId();
+  // Typing edits a local draft; `onChange` fires once on blur or Enter, so a path is not
+  // saved (and the whole launcher re-scanned) on every keystroke.
+  const [draft, setDraft] = useState(value);
+  useEffect(() => setDraft(value), [value]);
+  const commit = () => {
+    if (draft !== value) onChange(draft);
+  };
   return (
     <div className="flex flex-col gap-1.5">
-      <span className="text-xs font-medium text-[#D6CEEC]">{label}</span>
+      <label htmlFor={id} className="text-xs font-medium text-[#D6CEEC]">
+        {label}
+      </label>
       <div className="flex gap-2">
         <input
+          id={id}
           type="text"
-          value={value}
+          value={draft}
           placeholder={placeholder}
-          onChange={(e) => onChange(e.target.value)}
+          onChange={(e) => setDraft(e.target.value)}
+          onBlur={commit}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") commit();
+            if (e.key === "Escape") setDraft(value);
+          }}
           className="field-control h-9 flex-1 px-3 font-mono text-xs"
         />
         <button
@@ -237,14 +275,14 @@ export function PathField({
           onClick={onPick}
           className="dusk-btn-secondary h-9 shrink-0 rounded-lg px-3.5 text-xs font-semibold"
         >
-          {browseLabel}
+          {browseText}
         </button>
         {onOpen && value.trim() && (
           <button
             type="button"
             onClick={onOpen}
-            title={openLabel}
-            aria-label={openLabel}
+            title={openText}
+            aria-label={openText}
             className="dusk-btn-secondary flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-[#BFB3DE]"
           >
             <FolderOpen className="h-4 w-4" />

@@ -31,7 +31,7 @@ pub struct LauncherConfig {
     pub custom_cache_dir: String,
     pub custom_data_dir: String,
     pub pipeline_cache_dir: String,
-    pub update_channel: String, // "auto" | "nvidia" | "amd"
+    pub update_channel: String,  // "auto" | "nvidia" | "amd" | "linux"
     pub console_profile: String, // "series-x" | "series-s"
     pub input_preset: String,    // "auto" | "kbm" | "xbox" | "playstation"
     pub skip_intro_arg: bool,    // passes `-- -skipToIIS`
@@ -39,6 +39,10 @@ pub struct LauncherConfig {
     pub discord_rpc_enabled: bool,
     pub discord_rpc_show_idle: bool,
     pub discord_rpc_large_image: String,
+    /// Runs `larp.exe zip-logs` automatically after a non-zero exit (like the v1.3.0 `.bat` launchers).
+    pub auto_zip_logs_on_crash: bool,
+    /// Lists release candidates / prereleases in the updater.
+    pub include_prereleases: bool,
     pub env_options: EnvOptions,
     pub bisect_options: BisectOptions,
     pub amd_options: AmdOptions,
@@ -65,6 +69,8 @@ impl Default for LauncherConfig {
             discord_rpc_enabled: true,
             discord_rpc_show_idle: true,
             discord_rpc_large_image: String::new(),
+            auto_zip_logs_on_crash: true,
+            include_prereleases: false,
             env_options: EnvOptions::default(),
             bisect_options: BisectOptions::default(),
             amd_options: AmdOptions::default(),
@@ -86,53 +92,53 @@ pub struct EnvOptions {
     pub lock_console_cli: bool, // if true passes --console on CLI
 
     // Video / Presentation env-only
-    pub skip_intro_bink: bool,   // LARP_SKIP_INTRO=1
-    pub skip_bink: String,       // "0" | "1" | "all"
-    pub dark_title: String,      // "auto" | "1" | "0"
-    pub no_tearing: bool,        // LARP_NO_TEARING=1 (v1.2.3, #1397)
-    pub hdr: bool,               // LARP_HDR=1
+    pub skip_intro_bink: bool, // LARP_SKIP_INTRO=1
+    pub skip_bink: String,     // "0" | "1" | "all"
+    pub dark_title: String,    // "auto" | "1" | "0"
+    pub no_tearing: bool,      // LARP_NO_TEARING=1 (v1.2.3, #1397)
+    pub hdr: bool,             // LARP_HDR=1
     pub hdr_max_nits: Option<u32>,
     pub hdr_paper_white: Option<u32>,
-    pub fg_hudless: bool,        // default true; false => LARP_FG_HUDLESS=0
-    pub fg_pace_made: bool,      // default true; false => LARP_FG_PACE_MADE=0
-    pub slfg_no_camera: bool,    // LARP_SLFG_NO_CAMERA=1 (v1.3.0, #3838 diagnostic)
-    pub dlss_preset: String,     // "default" (M) | "J" | "K" | "L" | "M" | "0" | A..O (LARP_DLSS_PRESET)
-    pub reflex_sleep: bool,      // default true; false => LARP_REFLEX_SLEEP=0
+    pub fg_hudless: bool,     // default true; false => LARP_FG_HUDLESS=0
+    pub fg_pace_made: bool,   // default true; false => LARP_FG_PACE_MADE=0
+    pub slfg_no_camera: bool, // LARP_SLFG_NO_CAMERA=1 (v1.3.0, #3838 diagnostic)
+    pub dlss_preset: String, // "default" (M) | "J" | "K" | "L" | "M" | "0" | A..O (LARP_DLSS_PRESET)
+    pub reflex_sleep: bool,  // default true; false => LARP_REFLEX_SLEEP=0
     pub mfg_unlocker_dll: String,
     pub streamline_dir: String,
     pub dittosr_dir: String,
     pub dlss_log: bool,
 
     // Input / DualSense / SDL env-only
-    pub mouse_camera: String,       // "direct" | "stick"
-    pub mouse_camera_sens: String,  // default "" (0.0015)
+    pub mouse_camera: String,      // "direct" | "stick"
+    pub mouse_camera_sens: String, // default "" (0.0015)
     #[serde(deserialize_with = "deserialize_map_mouse")]
-    pub map_mouse: String,          // "on" | "wheel" | "0" (v1.2.3, #1580)
-    pub map_wheel_invert: bool,     // LARP_MAP_WHEEL_INVERT=1
-    pub ds_haptics: String,         // legacy config.json compat (now menu_style.ini)
-    pub haptics_gain_db: String,    // legacy config.json compat (now menu_style.ini)
-    pub ds_lightbar: String,        // optional custom "#RRGGBB" hex override (named presets live in menu_style.ini)
-    pub ds_trigger_rumble: String,  // "dynamic" | "wall"
-    pub ds_touchpad: String,        // "auto" | "map" | "split" | "0" (LARP_DS_TOUCHPAD)
+    pub map_mouse: String, // "on" | "wheel" | "0" (v1.2.3, #1580)
+    pub map_wheel_invert: bool,    // LARP_MAP_WHEEL_INVERT=1
+    pub ds_haptics: String,        // legacy config.json compat (now menu_style.ini)
+    pub haptics_gain_db: String,   // legacy config.json compat (now menu_style.ini)
+    pub ds_lightbar: String, // optional custom "#RRGGBB" hex override (named presets live in menu_style.ini)
+    pub ds_trigger_rumble: String, // "dynamic" | "wall"
+    pub ds_touchpad: String, // "auto" | "map" | "split" | "0" (LARP_DS_TOUCHPAD)
     pub sdl_switch_pro_nintendo_layout: bool,
 
     // Performance & Memory
-    pub preload_threads: String,        // "auto" | "low" | "medium" | "high" | "max" | "1".."32"
+    pub preload_threads: String, // "auto" | "low" | "medium" | "high" | "max" | "1".."32"
     pub pipeline_hold_priority: String, // "below" | "normal"
-    pub keep_drawn_pipelines: bool,     // default true; false => LARP_KEEP_DRAWN_PIPELINES=0
-    pub keep_world_load: bool,          // LARP_KEEP_WORLD_LOAD=1 (v1.2.4)
-    pub quad_prewarm: bool,             // LARP_QUAD_PREWARM=1 (v1.2.4)
-    pub warm_manifest: String,          // "on" | "verify" | "0" (LARP_WARM_MANIFEST, v1.2.4)
-    pub pipeline_wait_ms: Option<u32>,  // e.g. 8
-    pub kept_mips_mb: Option<u32>,      // e.g. 512
-    pub descriptor_stripes: String,     // "0" | "1" | "2" (v1.2.3, #1064)
-    pub inline_small_copies: bool,      // LARP_INLINE_SMALL_COPIES=1 (v1.2.4 UMA/APU opt-in)
-    pub nvidia_shadow_replace: String,  // "auto" | "o3" | "od" | "0" (LARP_NVIDIA_SHADOW_REPLACE)
-    pub host_float: String,             // "0" | "1" | bitmask "1".."7" (LARP_HOST_FLOAT, v1.3.0 NVIDIA opt-in)
-    pub audio_lock: bool,               // LARP_AUDIO_LOCK=1
-    pub dsp_reverb: bool,               // default true; false => LARP_DSP_REVERB=0 (v1.3.0)
-    pub texture_at_cache: bool,         // LARP_TEXTURE_AT_CACHE=1 (v1.2.0)
-    pub copy_memo: bool,                // LARP_COPY_MEMO=1 (v1.2.0)
+    pub keep_drawn_pipelines: bool, // default true; false => LARP_KEEP_DRAWN_PIPELINES=0
+    pub keep_world_load: bool,   // LARP_KEEP_WORLD_LOAD=1 (v1.2.4)
+    pub quad_prewarm: bool,      // LARP_QUAD_PREWARM=1 (v1.2.4)
+    pub warm_manifest: String,   // "on" | "verify" | "0" (LARP_WARM_MANIFEST, v1.2.4)
+    pub pipeline_wait_ms: Option<u32>, // e.g. 8
+    pub kept_mips_mb: Option<u32>, // e.g. 512
+    pub descriptor_stripes: String, // "0" | "1" | "2" (v1.2.3, #1064)
+    pub inline_small_copies: bool, // LARP_INLINE_SMALL_COPIES=1 (v1.2.4 UMA/APU opt-in)
+    pub nvidia_shadow_replace: String, // "auto" | "o3" | "od" | "0" (LARP_NVIDIA_SHADOW_REPLACE)
+    pub host_float: String, // "0" | "1" | bitmask "1".."7" (LARP_HOST_FLOAT, v1.3.0 NVIDIA opt-in)
+    pub audio_lock: bool,   // LARP_AUDIO_LOCK=1
+    pub dsp_reverb: bool,   // default true; false => LARP_DSP_REVERB=0 (v1.3.0)
+    pub texture_at_cache: bool, // LARP_TEXTURE_AT_CACHE=1 (v1.2.0)
+    pub copy_memo: bool,    // LARP_COPY_MEMO=1 (v1.2.0)
     pub dstorage_workers: Option<u32>,
     pub dstorage_staging_mb: Option<u32>,
     pub host_ram_floor_mb: Option<u32>,
@@ -140,13 +146,13 @@ pub struct EnvOptions {
     pub quad_variant_wait: bool,
 
     // Mods & Trainer
-    pub trainer: bool,        // LARP_TRAINER=1 (Z-ROX controller hold)
-    pub no_mods: bool,        // LARP_NO_MODS=1
-    pub host_name: String,    // LARP_HOST_NAME
+    pub trainer: bool,     // LARP_TRAINER=1 (Z-ROX controller hold)
+    pub no_mods: bool,     // LARP_NO_MODS=1
+    pub host_name: String, // LARP_HOST_NAME
 
     // Logging / Advisor
-    pub log_filter: String,   // LARP_LOG
-    pub no_advisor: bool,     // LARP_NO_ADVISOR=1
+    pub log_filter: String, // LARP_LOG
+    pub no_advisor: bool,   // LARP_NO_ADVISOR=1
 }
 
 impl Default for EnvOptions {
@@ -215,23 +221,23 @@ impl Default for EnvOptions {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct AmdOptions {
-    pub antilag2: bool,            // legacy env override (v1.2.4+ AMD exposes antilag2 in settings.ini)
-    pub fsr_fg_version: String,    // "" / "default" | "3.1" | "4.0" | "3.1.6" (LARP_FSR_FG_VERSION + options.ini)
-    pub cores: String,             // "fast" | "ccd" | "title" | "free" (LARP_CORES)
-    pub no_live_quads: String,     // "auto" | "all" | "0" | custom hashes
-    pub heap_first_lane: String,   // "auto" | "1" | "0"
-    pub compiler_guard: bool,      // default true; false => LARP_COMPILER_GUARD=0
-    pub warm_bad: bool,            // default true; false => LARP_WARM_BAD=0
-    pub coherent_views: bool,      // default true; false => LARP_COHERENT_VIEWS=0
-    pub loop_exit: String,         // "auto" | "1" | "0"
-    pub join_edges: String,        // "auto" | "1" | "0"
-    pub even_pacing: bool,         // LARP_EVEN_PACING=1
-    pub defer_discards: bool,      // LARP_DEFER_DISCARDS=1
-    pub amd_glass_prepass: bool,   // LARP_AMD_GLASS_PREPASS=1
-    pub pack_copies: String,       // "auto" | "1" | "0" (LARP_PACK_COPIES, v1.3.0 #3169)
-    pub owned_slab: bool,          // default true; false => LARP_OWNED_SLAB=0 (v1.3.0 A/B VRAM test)
+    pub antilag2: bool, // legacy env override (v1.2.4+ AMD exposes antilag2 in settings.ini)
+    pub fsr_fg_version: String, // "" / "default" | "3.1" | "4.0" | "3.1.6" (LARP_FSR_FG_VERSION + options.ini)
+    pub cores: String,          // "fast" | "ccd" | "title" | "free" (LARP_CORES)
+    pub no_live_quads: String,  // "auto" | "all" | "0" | custom hashes
+    pub heap_first_lane: String, // "auto" | "1" | "0"
+    pub compiler_guard: bool,   // default true; false => LARP_COMPILER_GUARD=0
+    pub warm_bad: bool,         // default true; false => LARP_WARM_BAD=0
+    pub coherent_views: bool,   // default true; false => LARP_COHERENT_VIEWS=0
+    pub loop_exit: String,      // "auto" | "1" | "0"
+    pub join_edges: String,     // "auto" | "1" | "0"
+    pub even_pacing: bool,      // LARP_EVEN_PACING=1
+    pub defer_discards: bool,   // LARP_DEFER_DISCARDS=1
+    pub amd_glass_prepass: bool, // LARP_AMD_GLASS_PREPASS=1
+    pub pack_copies: String,    // "auto" | "1" | "0" (LARP_PACK_COPIES, v1.3.0 #3169)
+    pub owned_slab: bool,       // default true; false => LARP_OWNED_SLAB=0 (v1.3.0 A/B VRAM test)
     pub fsr_auto_exposure: String, // "default" | "0"
-    pub fsr_pre_exposure: String,  // "" or float
+    pub fsr_pre_exposure: String, // "" or float
 }
 
 impl Default for AmdOptions {
@@ -261,38 +267,20 @@ impl Default for AmdOptions {
 /// Diagnostic / Crash bisect flags.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
+#[derive(Default)]
 pub struct BisectOptions {
-    pub d3d12_dred: bool,        // LARP_D3D12_DRED=1
-    pub d3d12_debug: bool,       // LARP_D3D12_DEBUG=1
-    pub disable_agility: bool,   // LARP_AGILITY=0
-    pub disable_byte_views: bool,// LARP_BYTE_VIEWS=0
-    pub disable_shader_replace: bool, // LARP_SHADER_REPLACE=0
-    pub disable_pipeline_blobs: bool, // LARP_PIPELINE_BLOBS=0
+    pub d3d12_dred: bool,                   // LARP_D3D12_DRED=1
+    pub d3d12_debug: bool,                  // LARP_D3D12_DEBUG=1
+    pub disable_agility: bool,              // LARP_AGILITY=0
+    pub disable_byte_views: bool,           // LARP_BYTE_VIEWS=0
+    pub disable_shader_replace: bool,       // LARP_SHADER_REPLACE=0
+    pub disable_pipeline_blobs: bool,       // LARP_PIPELINE_BLOBS=0
     pub disable_skip_untouched_lists: bool, // LARP_OPT_SKIP_UNTOUCHED_LISTS=0 (v1.3.0 #3986)
-    pub stacks_at_kill: bool,    // LARP_STACKS_AT_KILL=1
-    pub disable_watchdog: bool,  // LARP_TITLE_WATCHDOG=0
-    pub allow_no_rt: bool,       // LARP_ALLOW_NO_RT=1 (v1.2.4, bypasses exit 78 on DXR tier 0.0)
-    pub leave_out_hashes: String,// LARP_LEAVE_OUT
-    pub unimplemented_zero: bool,// --unimplemented zero
-}
-
-impl Default for BisectOptions {
-    fn default() -> Self {
-        Self {
-            d3d12_dred: false,
-            d3d12_debug: false,
-            disable_agility: false,
-            disable_byte_views: false,
-            disable_shader_replace: false,
-            disable_pipeline_blobs: false,
-            disable_skip_untouched_lists: false,
-            stacks_at_kill: false,
-            disable_watchdog: false,
-            allow_no_rt: false,
-            leave_out_hashes: String::new(),
-            unimplemented_zero: false,
-        }
-    }
+    pub stacks_at_kill: bool,               // LARP_STACKS_AT_KILL=1
+    pub disable_watchdog: bool,             // LARP_TITLE_WATCHDOG=0
+    pub allow_no_rt: bool, // LARP_ALLOW_NO_RT=1 (v1.2.4, bypasses exit 78 on DXR tier 0.0)
+    pub leave_out_hashes: String, // LARP_LEAVE_OUT
+    pub unimplemented_zero: bool, // --unimplemented zero
 }
 
 /// Native INI settings stored in `data\<title_id>\settings.ini` and `menu_style.ini`.
@@ -313,7 +301,7 @@ pub struct NativeLarpSettings {
     pub frame_generation: String,
     pub frame_generator: String,
     pub reflex: String,
-    pub antilag2: String,          // "default" | "off" | "on" (v1.2.4-amd live F10 setting)
+    pub antilag2: String, // "default" | "off" | "on" (v1.2.4-amd live F10 setting)
     pub texture_detail: String,
     pub nvapi_cvv: String,
     pub first_person: String,
@@ -338,20 +326,20 @@ pub struct NativeLarpSettings {
     pub menu_prompts: String,             // "auto" | "xbox" | "playstation" | "keys"
     pub menu_ds_triggers: String,         // "auto" | "1" | "0"
     pub menu_ds_trigger_strength: String, // "strong" | "medium" | "weak" | "off"
-    pub menu_ds_lightbar: String,         // "dynamic" | "off" | "blue" | "red" | "amber" | "magenta" | "white"
-    pub menu_ds_haptics: String,          // "auto" | "1" | "0"
-    pub menu_haptics_gain: String,        // "0" | "4" | "6" | "8" | "10" | "12" | "14"
-    pub menu_mfg_unlocker: String,        // "0" | "1"
-    pub menu_fg_backend: String,   // "ngx" | "streamline"
+    pub menu_ds_lightbar: String, // "dynamic" | "off" | "blue" | "red" | "amber" | "magenta" | "white"
+    pub menu_ds_haptics: String,  // "auto" | "1" | "0"
+    pub menu_haptics_gain: String, // "0" | "4" | "6" | "8" | "10" | "12" | "14"
+    pub menu_mfg_unlocker: String, // "0" | "1"
+    pub menu_fg_backend: String,  // "ngx" | "streamline"
     pub menu_display_mode: String, // "windowed" | "borderless"
-    pub menu_stretch: String,      // "0" | "1"
+    pub menu_stretch: String,     // "0" | "1"
     pub menu_perf_overlay: String, // "0" | "mini" | "1"
     pub menu_panel_corner: String, // "top-left" | "top-right" | "bottom-left" | "bottom-right"
-    pub menu_panel_scale: String,  // "50".."150"
-    pub menu_panel_opacity: String,// "0"|"25"|"50"|"75"|"100"
-    pub menu_panel_color: String,  // "black"|"plum"|"graphite"|...
+    pub menu_panel_scale: String, // "50".."150"
+    pub menu_panel_opacity: String, // "0"|"25"|"50"|"75"|"100"
+    pub menu_panel_color: String, // "black"|"plum"|"graphite"|...
     pub menu_panel_small_detail: String, // "1" | "0"
-    pub menu_advisor: String,      // "1" | "0"
+    pub menu_advisor: String,     // "1" | "0"
 }
 
 impl Default for NativeLarpSettings {
@@ -412,16 +400,16 @@ impl Default for NativeLarpSettings {
 pub struct ControlsConfig {
     pub exists: bool,
     pub path: String,
-    pub profile: String,             // "modern" | "classic" | "custom"
-    pub sensitivity: String,         // "1.0"
-    pub ads_sensitivity: String,     // "1.0"
+    pub profile: String,         // "modern" | "classic" | "custom"
+    pub sensitivity: String,     // "1.0"
+    pub ads_sensitivity: String, // "1.0"
     pub invert_y: bool,
     pub wheel_invert: bool,
     pub vehicle_auto_center: String, // "1" | "auto" | "0"
     pub keyboard_driving: bool,
     pub lmb_melee: bool,
-    pub walk_scale: String,          // "0.4"
-    pub stick_drag_range: String,    // "400"
+    pub walk_scale: String,       // "0.4"
+    pub stick_drag_range: String, // "400"
     pub flight_mouse: bool,
     pub bindings: BTreeMap<String, String>,
 }
@@ -704,7 +692,7 @@ pub struct ReleaseInfo {
     pub prerelease: bool,
     pub body: String,
     pub html_url: String,
-    pub source: String, // "github" | "codeberg"
+    pub source: String,              // "github" | "codeberg"
     pub shader_cache_impact: String, // "NONE" | "PARTIAL" | "FULL" | "UNKNOWN"
     pub assets: Vec<ReleaseAssetInfo>,
 }

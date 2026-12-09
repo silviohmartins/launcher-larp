@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import { listen } from "@tauri-apps/api/event";
-import { I18nProvider, type UiLang } from "./i18n";
+import { useCallback, useEffect, useRef, useState, type MutableRefObject } from "react";
+import { listen, type UnlistenFn } from "@tauri-apps/api/event";
+import { I18nProvider, useI18n, type UiLang } from "./i18n";
 import { api } from "./lib/tauri";
 import type {
   BuildInfo,
@@ -15,6 +15,7 @@ import type {
   ProcessStatus,
   ReleaseAssetInfo,
   ReleaseInfo,
+  ZipLogsEvent,
   UpdateProgressEvent,
 } from "./lib/types";
 import { TitleBar } from "./components/TitleBar";
@@ -29,6 +30,32 @@ import { SavesPage } from "./pages/SavesPage";
 import { CachePage } from "./pages/CachePage";
 import { UpdaterPage } from "./pages/UpdaterPage";
 import { DiagnosticsPage } from "./pages/DiagnosticsPage";
+import {
+  ConfirmProvider,
+  useConfirm,
+  type ConfirmOptions,
+  type ConfirmResult,
+} from "./components/ConfirmDialog";
+import { hasUpdateAvailable, resolveChannel } from "./lib/version";
+import { applyConfigPatch, type ConfigPatch } from "./lib/configDraft";
+
+type TFn = (key: string) => string;
+type ConfirmFn = (opts: ConfirmOptions) => Promise<ConfirmResult>;
+
+/** Hands the provider-scoped `confirm` and `t` up to App, which renders above the providers. */
+function ProviderBridge({
+  confirmRef,
+  tRef,
+}: {
+  confirmRef: MutableRefObject<ConfirmFn | null>;
+  tRef: MutableRefObject<TFn>;
+}) {
+  const confirm = useConfirm();
+  const { t } = useI18n();
+  confirmRef.current = confirm;
+  tRef.current = t;
+  return null;
+}
 
 const INITIAL_STATUS: ProcessStatus = {
   running: false,
@@ -72,12 +99,22 @@ export function App() {
   const [releases, setReleases] = useState<ReleaseInfo[]>([]);
   const [checkingReleases, setCheckingReleases] = useState(false);
   const [updateProgress, setUpdateProgress] = useState<UpdateProgressEvent | null>(null);
+  const [isInstalling, setIsInstalling] = useState(false);
 
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
   const [syncRevision, setSyncRevision] = useState(0);
   const toastIdRef = useRef(1);
   const wasRunningRef = useRef(false);
   const mainScrollRef = useRef<HTMLElement>(null);
+  const configRef = useRef<LauncherConfig | null>(null);
+  const draftDirtyRef = useRef(false);
+  const confirmRef = useRef<ConfirmFn | null>(null);
+  const tRef = useRef<TFn>((k) => k);
+  const t = (key: string) => tRef.current(key);
+
+  useEffect(() => {
+    configRef.current = config;
+  }, [config]);
 
   useEffect(() => {
     mainScrollRef.current?.scrollTo({ top: 0 });
@@ -109,10 +146,27 @@ export function App() {
   }, [notify]);
 
   const reloadNativeAndControls = useCallback(async () => {
-    const [ns, ctrl] = await Promise.all([api.getNativeSettings(), api.getControls()]);
-    setNativeSettings(ns);
-    setControls(ctrl);
-    setSyncRevision((n) => n + 1);
+    try {
+      const [ns, ctrl] = await Promise.all([api.getNativeSettings(), api.getControls()]);
+      setNativeSettings(ns);
+      setControls(ctrl);
+      if (draftDirtyRef.current) {
+        // Do not remount Settings/Controls and wipe an unsaved draft.
+        notify("info", tRef.current("app.syncSkippedDirty"));
+      } else {
+        setSyncRevision((n) => n + 1);
+      }
+    } catch (e) {
+      notify("error", String(e));
+    }
+  }, [notify]);
+
+  const refreshConfig = useCallback(async () => {
+    try {
+      setConfig(await api.getConfig());
+    } catch {
+      /* keep current copy */
+    }
   }, []);
 
   // Initial bootstrap
@@ -131,6 +185,7 @@ export function App() {
         setNativeSettings(ns);
         setControls(ctrl);
         setProcessStatus(st);
+        wasRunningRef.current = st.running;
         if (buf.length > 0) {
           setLogs(buf);
         } else {
@@ -140,7 +195,7 @@ export function App() {
         setLastCrash(crash);
         await refreshHealthAndBuild();
       } catch (e) {
-        notify("error", `Falha ao inicializar launcher: ${String(e)}`);
+        notify("error", `${tRef.current("app.initFailed")}: ${String(e)}`);
       }
     })();
   }, [notify, refreshHealthAndBuild]);
@@ -149,55 +204,78 @@ export function App() {
   useEffect(() => {
     if (typeof window === "undefined" || !("__TAURI_INTERNALS__" in window)) return;
     let active = true;
-    const unlisteners: (() => void)[] = [];
+    const unlisteners: UnlistenFn[] = [];
+    // If the effect is cleaned up before a listen() promise resolves (StrictMode
+    // double-mount, dependency change), unlisten immediately instead of leaking it.
+    const track = async <T,>(name: string, handler: (payload: T) => void) => {
+      const u = await listen<T>(name, (ev) => {
+        if (active) handler(ev.payload);
+      });
+      if (active) unlisteners.push(u);
+      else u();
+    };
 
-    (async () => {
-      const u1 = await listen<LogLineEvent>("larp-log-line", (ev) => {
-        if (!active) return;
-        setLogs((prev) => {
-          const next = prev.length > 900 ? prev.slice(prev.length - 800) : prev;
-          return [...next, ev.payload];
-        });
+    void track<LogLineEvent>("larp-log-line", (payload) => {
+      setLogs((prev) => {
+        const next = prev.length > 900 ? prev.slice(prev.length - 800) : prev;
+        return [...next, payload];
       });
-      const u2 = await listen<ProcessStatus>("larp-process-status", (ev) => {
-        if (!active) return;
-        const wasRunning = wasRunningRef.current;
-        wasRunningRef.current = ev.payload.running;
-        setProcessStatus(ev.payload);
-        // Sync settings.ini / menu_style.ini / controls.ini edited in-game via F10 or Alt+Enter (#1422)
-        if (wasRunning && !ev.payload.running) {
-          void reloadNativeAndControls();
-        }
-      });
-      const u3 = await listen<CrashDiagnosis>("larp-crash-diagnosis", (ev) => {
-        if (!active) return;
-        setLastCrash(ev.payload);
-        notify("error", `LARP encerrou com erro (${ev.payload.hexCode}). Veja o diagnóstico.`);
-      });
-      const u4 = await listen<UpdateProgressEvent>("larp-update-progress", (ev) => {
-        if (!active) return;
-        setUpdateProgress(ev.payload);
-      });
-      unlisteners.push(u1, u2, u3, u4);
-    })();
+    });
+    void track<ProcessStatus>("larp-process-status", (payload) => {
+      const wasRunning = wasRunningRef.current;
+      wasRunningRef.current = payload.running;
+      setProcessStatus(payload);
+      // Sync settings.ini / menu_style.ini / controls.ini edited in-game via F10 or Alt+Enter (#1422)
+      if (wasRunning && !payload.running) {
+        void reloadNativeAndControls();
+        void refreshConfig();
+      }
+    });
+    void track<CrashDiagnosis>("larp-crash-diagnosis", (payload) => {
+      setLastCrash(payload);
+      notify("error", `${tRef.current("app.crashed")} (${payload.hexCode}).`);
+    });
+    void track<UpdateProgressEvent>("larp-update-progress", (payload) => {
+      setUpdateProgress(payload);
+    });
+    void track<ZipLogsEvent>("larp-zip-logs", (payload) => {
+      if (payload.path) {
+        notify("info", `${tRef.current("app.autoZipDone")}: ${payload.path}`);
+      } else if (payload.error) {
+        notify("error", `${tRef.current("app.autoZipFailed")}: ${payload.error}`);
+      }
+    });
+    void track<string>("larp-close-blocked", () => {
+      notify("info", tRef.current("app.closeBlockedInstalling"));
+    });
 
     return () => {
       active = false;
       unlisteners.forEach((u) => u());
     };
-  }, [notify, reloadNativeAndControls]);
+  }, [notify, reloadNativeAndControls, refreshConfig]);
 
-  const handleUpdateConfig = async (next: LauncherConfig) => {
-    const saved = await api.updateConfig(next);
+  /** Saves config; failures are reported as a toast and resolve to `null` (never reject). */
+  const handleUpdateConfig = async (next: LauncherConfig): Promise<LauncherConfig | null> => {
+    const prev = configRef.current;
+    let saved: LauncherConfig;
+    try {
+      saved = await api.updateConfig(next);
+    } catch (e) {
+      notify("error", String(e));
+      return null;
+    }
     setConfig(saved);
-    if (saved.larpDir !== config?.larpDir || saved.gameDir !== config?.gameDir) {
+    configRef.current = saved;
+    if (saved.larpDir !== prev?.larpDir || saved.gameDir !== prev?.gameDir) {
       await Promise.all([refreshHealthAndBuild(), reloadNativeAndControls()]);
     } else if (
-      saved.consoleProfile !== config?.consoleProfile ||
-      saved.envOptions.streamBudgetMb !== config?.envOptions.streamBudgetMb
+      saved.consoleProfile !== prev?.consoleProfile ||
+      saved.envOptions.streamBudgetMb !== prev?.envOptions.streamBudgetMb
     ) {
       await refreshHealthAndBuild();
     }
+    return saved;
   };
 
   const handleSetLang = async (lang: UiLang) => {
@@ -205,28 +283,60 @@ export function App() {
     await handleUpdateConfig({ ...config, uiLanguage: lang });
   };
 
-  const handleSaveSettingsAll = async (
-    nextCfg: LauncherConfig,
-    nextNative: NativeLarpSettings
-  ) => {
-    const savedCfg = await api.updateConfig(nextCfg);
-    await api.saveNativeSettings(nextNative);
+  /**
+   * Pages send only the fields they changed (a patch against the config they started from),
+   * applied onto the latest config so edits made elsewhere meanwhile are not rolled back.
+   */
+  const saveConfigPatch = async (patch: ConfigPatch): Promise<LauncherConfig> => {
+    const latest = configRef.current ?? (await api.getConfig());
+    const savedCfg = await api.updateConfig(applyConfigPatch(latest, patch));
     setConfig(savedCfg);
+    configRef.current = savedCfg;
+    return savedCfg;
+  };
+
+  const handleSaveSettingsAll = async (
+    patch: ConfigPatch,
+    nextNative: NativeLarpSettings
+  ): Promise<LauncherConfig> => {
+    const savedCfg = await saveConfigPatch(patch);
+    await api.saveNativeSettings(nextNative);
     setNativeSettings(nextNative);
     await refreshHealthAndBuild();
+    return savedCfg;
   };
 
   const handleSaveControlsAll = async (
-    nextCfg: LauncherConfig,
+    patch: ConfigPatch,
     nextNative: NativeLarpSettings,
     nextControls: ControlsConfig
-  ) => {
-    const savedCfg = await api.updateConfig(nextCfg);
+  ): Promise<LauncherConfig> => {
+    const savedCfg = await saveConfigPatch(patch);
     await api.saveNativeSettings(nextNative);
-    const savedCtrl = await api.saveControls(nextControls);
-    setConfig(savedCfg);
     setNativeSettings(nextNative);
+    const savedCtrl = await api.saveControls(nextControls);
     setControls(savedCtrl);
+    return savedCfg;
+  };
+
+  const handleDraftDirty = useCallback((dirty: boolean) => {
+    draftDirtyRef.current = dirty;
+  }, []);
+
+  /** Page navigation that asks before discarding an unsaved Settings/Controls draft. */
+  const navigate = async (next: PageId) => {
+    if (next === page) return;
+    if (draftDirtyRef.current && confirmRef.current) {
+      const { ok } = await confirmRef.current({
+        title: t("app.unsavedTitle"),
+        message: t("app.unsavedMessage"),
+        confirmLabel: t("app.unsavedDiscard"),
+        tone: "danger",
+      });
+      if (!ok) return;
+    }
+    draftDirtyRef.current = false;
+    setPage(next);
   };
 
   const handleLaunch = async (preloadOnly: boolean) => {
@@ -234,23 +344,21 @@ export function App() {
       setLastCrash(null);
       setLogs([]);
       const st = await api.startGame(preloadOnly);
+      wasRunningRef.current = st.running;
       setProcessStatus(st);
-      notify(
-        "info",
-        preloadOnly
-          ? "Pré-compilação de shaders iniciada (LARP_PRELOAD=1)."
-          : "LARP iniciado! Aguarde a compilação de pipelines chegar a 100%."
-      );
+      // The backend updated launch counters; never write a stale copy back later.
+      void refreshConfig();
+      notify("info", preloadOnly ? t("app.preloadStarted") : t("app.launchStarted"));
     } catch (e) {
       notify("error", String(e));
     }
   };
 
   const handleStop = async () => {
+    // Keep `running` until the backend reports the exit; only show that a stop is in progress.
+    setProcessStatus((prev) => ({ ...prev, statusLine: t("app.stopping") }));
     try {
       await api.stopGame();
-      setProcessStatus(INITIAL_STATUS);
-      notify("info", "Sinal de encerramento enviado ao larp.exe.");
     } catch (e) {
       notify("error", String(e));
     }
@@ -259,7 +367,7 @@ export function App() {
   const handleZipLogs = async () => {
     try {
       const zipPath = await api.createZipLogs();
-      notify("ok", `Logs empacotados (revise antes de compartilhar): ${zipPath}`);
+      notify("ok", `${t("app.zipDone")}: ${zipPath}`);
       if (zipPath.toLowerCase().endsWith(".zip")) {
         await api.openPath(zipPath, true);
       }
@@ -274,9 +382,7 @@ export function App() {
       await refreshHealthAndBuild();
       notify(
         "ok",
-        remove
-          ? "Perfil NVIDIA 'Larp (shader heap)' removido."
-          : `NVIDIA Shader Heap aplicado em ${mb} MiB!`
+        remove ? t("app.nvProfileRemoved") : `${t("app.nvProfileApplied")} ${mb} MiB`
       );
     } catch (e) {
       notify("error", String(e));
@@ -293,10 +399,10 @@ export function App() {
         streamBudgetMb: health.recommendedStreamBudget,
       },
     };
-    await handleUpdateConfig(next);
+    if (!(await handleUpdateConfig(next))) return;
     notify(
       "ok",
-      `Preset aplicado: ${health.recommendedConsole} · stream_budget ${
+      `${t("app.presetApplied")}: ${health.recommendedConsole} · stream_budget ${
         health.recommendedStreamBudget ? `${health.recommendedStreamBudget} MB` : "default"
       }.`
     );
@@ -305,10 +411,10 @@ export function App() {
   const handleHealthAction = async (action: string) => {
     if (!config) return;
     if (action === "select_game") {
-      const dir = await api.pickFolder("Selecionar pasta do jogo (game_scarlett_master.exe)");
+      const dir = await api.pickFolder(t("app.pickGameDir"));
       if (dir) await handleUpdateConfig({ ...config, gameDir: dir });
     } else if (action === "select_larp") {
-      const dir = await api.pickFolder("Selecionar pasta Larp (contendo bin\\larp.exe)");
+      const dir = await api.pickFolder(t("app.pickLarpDir"));
       if (dir) await handleUpdateConfig({ ...config, larpDir: dir });
     } else if (action === "fix_nv_profile_1024") {
       await handleApplyNvProfile(1024, false);
@@ -318,29 +424,34 @@ export function App() {
       try {
         await api.setDefenderExclusion(true);
         await refreshHealthAndBuild();
-        notify("ok", "Exclusão do Windows Defender adicionada.");
+        notify("ok", t("app.defenderAdded"));
       } catch (e) {
         notify("error", String(e));
       }
     } else if (action === "open_graphics_settings") {
-      await api.openGraphicsSettings();
+      try {
+        await api.openGraphicsSettings();
+      } catch (e) {
+        notify("error", String(e));
+      }
     } else if (action === "apply_vram_preset") {
       await handleApplyRecommended();
     } else if (action === "open_updater") {
-      setPage("updater");
+      void navigate("updater");
     } else if (action === "open_settings") {
-      setPage("settings");
+      void navigate("settings");
     } else if (action === "open_cache") {
-      setPage("cache");
+      void navigate("cache");
     } else if (action === "preload_shaders") {
       await handleLaunch(true);
     } else if (action === "enable_dred") {
-      await handleUpdateConfig({
+      const saved = await handleUpdateConfig({
         ...config,
         bisectOptions: { ...config.bisectOptions, d3d12Dred: true },
       });
-      setPage("diagnostics");
-      notify("info", "LARP_D3D12_DRED=1 ativado para a próxima execução.");
+      if (!saved) return;
+      void navigate("diagnostics");
+      notify("info", t("app.dredEnabled"));
     }
   };
 
@@ -350,46 +461,61 @@ export function App() {
       const list = await api.checkReleases();
       setReleases(list);
     } catch (e) {
-      notify("error", `Erro ao buscar releases: ${String(e)}`);
+      notify("error", `${t("app.releasesFailed")}: ${String(e)}`);
     } finally {
       setCheckingReleases(false);
     }
   };
 
-  const handleInstallAsset = async (asset: ReleaseAssetInfo) => {
+  const handleInstallAsset = async (
+    rel: ReleaseInfo,
+    asset: ReleaseAssetInfo,
+    backupSavesFirst: boolean
+  ) => {
+    if (isInstalling) return;
+    setIsInstalling(true);
+    setUpdateProgress({
+      stage: "downloading",
+      percent: 0,
+      downloadedBytes: 0,
+      totalBytes: asset.sizeBytes,
+      message: asset.name,
+    });
     try {
-      const nextBuild = await api.installRelease(asset);
+      const nextBuild = await api.installRelease(rel.tagName, asset.name, backupSavesFirst);
       setBuild(nextBuild);
       await refreshHealthAndBuild();
-      notify("ok", `Atualização aplicada com sucesso: ${nextBuild.version}`);
+      notify("ok", `${t("app.updateApplied")}: ${nextBuild.version}`);
     } catch (e) {
-      setUpdateProgress(null);
+      // Keep the progress card visible with the reason instead of hiding it.
+      setUpdateProgress((prev) => ({
+        stage: "error",
+        percent: 0,
+        downloadedBytes: prev?.downloadedBytes ?? 0,
+        totalBytes: prev?.totalBytes ?? asset.sizeBytes,
+        message: String(e),
+      }));
       notify("error", String(e));
+    } finally {
+      setIsInstalling(false);
     }
   };
 
   const handleReloadDiskLog = async () => {
-    const lines = await api.readDiskPlayLog(500);
-    setLogs(lines.map((line) => ({ line, level: "info", timestamp: "" })));
+    try {
+      const lines = await api.readDiskPlayLog(500);
+      setLogs(lines.map((line) => ({ line, level: "info", timestamp: "" })));
+    } catch (e) {
+      notify("error", String(e));
+    }
   };
 
-  const effectiveChannel: "nvidia" | "amd" =
-    config?.updateChannel === "amd"
-      ? "amd"
-      : config?.updateChannel === "nvidia"
-      ? "nvidia"
-      : hardware?.primaryGpu?.vendor === "amd"
-      ? "amd"
-      : "nvidia";
-  const latestChannelRelease = releases.find((r) =>
-    r.assets.some((a) => a.channel === effectiveChannel)
-  );
-  const normVersion = (v: string) => v.trim().toLowerCase().replace(/^v/, "");
-  const hasUpdate = Boolean(
-    latestChannelRelease &&
-      build.version &&
-      (build.channel !== effectiveChannel ||
-        normVersion(latestChannelRelease.tagName) !== normVersion(build.version))
+  const effectiveChannel = resolveChannel(config, build, hardware);
+  const hasUpdate = hasUpdateAvailable(
+    releases,
+    build,
+    effectiveChannel,
+    config?.includePrereleases ?? false
   );
   const healthErrors = health?.items.filter((i) => i.status === "error").length ?? 0;
 
@@ -398,7 +524,9 @@ export function App() {
       <div className="flex h-screen flex-col bg-[#0A0816] text-[#F6F2FF]">
         <div className="vice-rim" />
         <div className="flex flex-1 items-center justify-center font-mono text-xs text-[#A396C6]">
-          Inicializando Grand Theft Auto VI · LARP Launcher...
+          {config?.uiLanguage === "en"
+            ? "Starting Grand Theft Auto VI · LARP Launcher..."
+            : "Inicializando Grand Theft Auto VI · LARP Launcher..."}
         </div>
       </div>
     );
@@ -406,13 +534,15 @@ export function App() {
 
   return (
     <I18nProvider lang={config.uiLanguage} setLang={handleSetLang}>
+      <ConfirmProvider>
+      <ProviderBridge confirmRef={confirmRef} tRef={tRef} />
       <div className="flex h-screen w-screen flex-col overflow-hidden border border-[#2C2350] bg-[#0A0816] text-[#F6F2FF]">
-        <TitleBar build={build} processStatus={processStatus} />
+        <TitleBar build={build} processStatus={processStatus} isInstalling={isInstalling} />
 
         <div className="flex min-h-0 flex-1 overflow-hidden">
           <Sidebar
             active={page}
-            onSelect={setPage}
+            onSelect={(p) => void navigate(p)}
             build={build}
             hardware={hardware}
             health={health}
@@ -439,7 +569,7 @@ export function App() {
                     onApplyRecommended={handleApplyRecommended}
                     onZipLogs={handleZipLogs}
                     onDismissCrash={() => setLastCrash(null)}
-                    onNavigate={setPage}
+                    onNavigate={(p) => void navigate(p)}
                   />
                 ) : (
                   <div className="mx-auto max-w-[1220px] px-5 py-6 lg:px-7">
@@ -448,8 +578,10 @@ export function App() {
                         key={`${config.larpDir}-${syncRevision}`}
                         config={config}
                         native={nativeSettings}
+                        build={build}
                         onSaveAll={handleSaveSettingsAll}
                         onImportComplete={reloadNativeAndControls}
+                        onDirtyChange={handleDraftDirty}
                         onNotify={notify}
                       />
                     )}
@@ -461,6 +593,7 @@ export function App() {
                         native={nativeSettings}
                         controls={controls}
                         onSaveControlsAll={handleSaveControlsAll}
+                        onDirtyChange={handleDraftDirty}
                         onNotify={notify}
                       />
                     )}
@@ -468,12 +601,19 @@ export function App() {
                     {page === "mods" && (
                       <ModsPage
                         config={config}
+                        processStatus={processStatus}
                         onUpdateConfig={handleUpdateConfig}
                         onNotify={notify}
                       />
                     )}
 
-                    {page === "saves" && <SavesPage onNotify={notify} />}
+                    {page === "saves" && (
+                      <SavesPage
+                        processStatus={processStatus}
+                        isInstalling={isInstalling}
+                        onNotify={notify}
+                      />
+                    )}
 
                     {page === "cache" && (
                       <CachePage
@@ -489,10 +629,11 @@ export function App() {
                       <UpdaterPage
                         config={config}
                         build={build}
-                        hardware={hardware}
                         processStatus={processStatus}
                         releases={releases}
                         updateProgress={updateProgress}
+                        isInstalling={isInstalling}
+                        channel={effectiveChannel}
                         checking={checkingReleases}
                         onCheckReleases={handleCheckReleases}
                         onUpdateConfig={handleUpdateConfig}
@@ -525,10 +666,11 @@ export function App() {
               config={config}
               health={health}
               processStatus={processStatus}
+              isInstalling={isInstalling}
               onUpdateConfig={handleUpdateConfig}
               onLaunch={handleLaunch}
               onStop={handleStop}
-              onNavigate={setPage}
+              onNavigate={(p) => void navigate(p)}
             />
           </div>
         </div>
@@ -538,6 +680,7 @@ export function App() {
           onDismiss={(id) => setToasts((prev) => prev.filter((x) => x.id !== id))}
         />
       </div>
+      </ConfirmProvider>
     </I18nProvider>
   );
 }

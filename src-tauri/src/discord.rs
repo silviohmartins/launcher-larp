@@ -182,7 +182,7 @@ impl DiscordManager {
 
     pub fn update_from_config(&self, cfg: &LauncherConfig, build_version: String) {
         {
-            let mut snap = self.snapshot.lock().unwrap();
+            let mut snap = crate::util::lock(&self.snapshot);
             let was_enabled = snap.enabled;
             snap.enabled = cfg.discord_rpc_enabled;
             snap.show_idle = cfg.discord_rpc_show_idle;
@@ -195,7 +195,7 @@ impl DiscordManager {
             }
         }
         {
-            let mut st = self.status.lock().unwrap();
+            let mut st = crate::util::lock(&self.status);
             st.enabled = cfg.discord_rpc_enabled;
             if !cfg.discord_rpc_enabled {
                 st.connected = false;
@@ -207,7 +207,7 @@ impl DiscordManager {
 
     pub fn update_from_process(&self, proc_status: &ProcessStatus, force: bool) {
         let transition_occurred = {
-            let mut snap = self.snapshot.lock().unwrap();
+            let mut snap = crate::util::lock(&self.snapshot);
             let state_changed = snap.running != proc_status.running
                 || snap.mode != proc_status.mode
                 || snap.shader_done != proc_status.shader_done;
@@ -234,7 +234,7 @@ impl DiscordManager {
     }
 
     pub fn status(&self) -> DiscordRpcStatus {
-        self.status.lock().unwrap().clone()
+        crate::util::lock(&self.status).clone()
     }
 
     pub fn shutdown(&self) {
@@ -257,7 +257,7 @@ fn push_activity(
 ) -> bool {
     if !snap.enabled {
         disconnect_client(client);
-        let mut st = status.lock().unwrap();
+        let mut st = crate::util::lock(status);
         st.enabled = false;
         st.connected = false;
         st.last_error = None;
@@ -269,13 +269,13 @@ fn push_activity(
         match c.connect() {
             Ok(()) => {
                 *client = Some(c);
-                let mut st = status.lock().unwrap();
+                let mut st = crate::util::lock(status);
                 st.enabled = true;
                 st.connected = true;
                 st.last_error = None;
             }
             Err(e) => {
-                let mut st = status.lock().unwrap();
+                let mut st = crate::util::lock(status);
                 st.enabled = true;
                 st.connected = false;
                 st.last_error = Some(e.to_string());
@@ -288,7 +288,7 @@ fn push_activity(
         if let Some(c) = client.as_mut() {
             if let Err(e) = c.clear_activity() {
                 *client = None;
-                let mut st = status.lock().unwrap();
+                let mut st = crate::util::lock(status);
                 st.connected = false;
                 st.last_error = Some(e.to_string());
                 return false;
@@ -319,7 +319,7 @@ fn push_activity(
 
     if let Some(c) = client.as_mut() {
         if send_once(c).is_ok() {
-            let mut st = status.lock().unwrap();
+            let mut st = crate::util::lock(status);
             st.enabled = true;
             st.connected = true;
             st.last_error = None;
@@ -333,14 +333,14 @@ fn push_activity(
     match fresh.connect().and_then(|()| send_once(&mut fresh)) {
         Ok(()) => {
             *client = Some(fresh);
-            let mut st = status.lock().unwrap();
+            let mut st = crate::util::lock(status);
             st.enabled = true;
             st.connected = true;
             st.last_error = None;
             true
         }
         Err(e) => {
-            let mut st = status.lock().unwrap();
+            let mut st = crate::util::lock(status);
             st.enabled = true;
             st.connected = false;
             st.last_error = Some(e.to_string());
@@ -367,14 +367,14 @@ fn worker_loop(
             Ok(DiscordCommand::Reconnect) => {
                 disconnect_client(&mut client);
                 last_key = None;
-                let snap = snapshot.lock().unwrap().clone();
+                let snap = crate::util::lock(&snapshot).clone();
                 if push_activity(&mut client, &snap, &status) {
                     last_key = Some(snap.render_key());
                     last_push_at = Some(Instant::now());
                 }
             }
             Ok(DiscordCommand::Sync { force }) => {
-                let snap = snapshot.lock().unwrap().clone();
+                let snap = crate::util::lock(&snapshot).clone();
                 let key = snap.render_key();
 
                 if !force {
@@ -396,7 +396,7 @@ fn worker_loop(
                 }
             }
             Err(RecvTimeoutError::Timeout) => {
-                let snap = snapshot.lock().unwrap().clone();
+                let snap = crate::util::lock(&snapshot).clone();
                 if !snap.enabled {
                     if client.is_some() {
                         disconnect_client(&mut client);
@@ -405,11 +405,11 @@ fn worker_loop(
                     continue;
                 }
                 let key = snap.render_key();
-                if client.is_none() || last_key.as_deref() != Some(key.as_str()) {
-                    if push_activity(&mut client, &snap, &status) {
-                        last_key = Some(key);
-                        last_push_at = Some(Instant::now());
-                    }
+                if (client.is_none() || last_key.as_deref() != Some(key.as_str()))
+                    && push_activity(&mut client, &snap, &status)
+                {
+                    last_key = Some(key);
+                    last_push_at = Some(Instant::now());
                 }
             }
             Err(RecvTimeoutError::Disconnected) => {
@@ -433,7 +433,10 @@ mod tests {
         let mut snap = PresenceSnapshot::from_config(&cfg, "v1.2.4".into());
         assert_eq!(
             snap.build_texts(),
-            ("No LARP Launcher".into(), "Xbox Series X · LARP v1.2.4".into())
+            (
+                "No LARP Launcher".into(),
+                "Xbox Series X · LARP v1.2.4".into()
+            )
         );
 
         snap.running = true;

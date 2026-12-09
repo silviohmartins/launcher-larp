@@ -89,9 +89,21 @@ pub fn get_saves_overview(cfg: &LauncherConfig) -> SavesOverview {
     let mut migration_sources = Vec::new();
     if let Some(local) = std::env::var_os("LOCALAPPDATA").map(PathBuf::from) {
         for (id, label, sub) in [
-            ("darner", "Darner", local.join("darner").join("data").join(&title_id)),
-            ("victory", "VIctory / FoxHound", local.join("victory").join("data").join(&title_id)),
-            ("larp_local", "LARP (%LOCALAPPDATA%)", local.join("larp").join("data").join(&title_id)),
+            (
+                "darner",
+                "Darner",
+                local.join("darner").join("data").join(&title_id),
+            ),
+            (
+                "victory",
+                "VIctory / FoxHound",
+                local.join("victory").join("data").join(&title_id),
+            ),
+            (
+                "larp_local",
+                "LARP (%LOCALAPPDATA%)",
+                local.join("larp").join("data").join(&title_id),
+            ),
         ] {
             if sub == title_dir || !sub.is_dir() {
                 continue;
@@ -151,7 +163,24 @@ pub fn create_save_backup(cfg: &LauncherConfig, label: Option<&str>) -> Result<S
     };
     let dest = bdir.join(&file_name);
 
-    let file = File::create(&dest).with_context(|| format!("criando {}", dest.display()))?;
+    let written = write_backup_zip(&title_dir, &dest);
+    if let Err(e) = written {
+        // Never leave a truncated ZIP that looks like a valid backup.
+        let _ = fs::remove_file(&dest);
+        return Err(e.context(format!("backup de saves falhou ({})", dest.display())));
+    }
+
+    let size_bytes = fs::metadata(&dest).map_or(0, |m| m.len());
+    Ok(SaveBackupItem {
+        file_name,
+        path: dest.display().to_string(),
+        created_at: Local::now().format("%Y-%m-%d %H:%M").to_string(),
+        size_bytes,
+    })
+}
+
+fn write_backup_zip(title_dir: &Path, dest: &Path) -> Result<()> {
+    let file = File::create(dest).with_context(|| format!("criando {}", dest.display()))?;
     let mut zip = ZipWriter::new(file);
     let options = SimpleFileOptions::default().compression_method(CompressionMethod::Deflated);
 
@@ -160,9 +189,11 @@ pub fn create_save_backup(cfg: &LauncherConfig, label: Option<&str>) -> Result<S
         if !root.is_dir() {
             continue;
         }
-        for ent in WalkDir::new(&root).into_iter().flatten() {
+        for ent in WalkDir::new(&root) {
+            // An unreadable file must fail the backup, not be skipped silently.
+            let ent = ent?;
             let p = ent.path();
-            let rel = p.strip_prefix(&title_dir)?;
+            let rel = p.strip_prefix(title_dir)?;
             let rel_str = rel.to_string_lossy().replace('\\', "/");
             if ent.file_type().is_file() {
                 zip.start_file(&rel_str, options)?;
@@ -174,14 +205,7 @@ pub fn create_save_backup(cfg: &LauncherConfig, label: Option<&str>) -> Result<S
         }
     }
     zip.finish()?;
-
-    let size_bytes = fs::metadata(&dest).map_or(0, |m| m.len());
-    Ok(SaveBackupItem {
-        file_name,
-        path: dest.display().to_string(),
-        created_at: Local::now().format("%Y-%m-%d %H:%M").to_string(),
-        size_bytes,
-    })
+    Ok(())
 }
 
 pub fn restore_save_backup(cfg: &LauncherConfig, zip_path: &str) -> Result<()> {
@@ -212,37 +236,89 @@ pub fn restore_save_backup(cfg: &LauncherConfig, zip_path: &str) -> Result<()> {
         anyhow::bail!("Backup incompleto: o ZIP precisa conter ambas as pastas saves/ e storage/ para não corromper o perfil.");
     }
 
-    // Auto safety backup of current saves before overwriting
+    // Mandatory safety backup of current saves before overwriting: abort if it fails.
     let title_dir = resolve_title_data_dir(cfg);
-    if title_dir.join("saves").is_dir() || title_dir.join("storage").is_dir() {
-        let _ = create_save_backup(cfg, Some("pre-restore"));
+    if has_existing_saves(&title_dir) {
+        create_save_backup(cfg, Some("pre-restore"))
+            .context("backup de segurança falhou; restauração cancelada sem alterar seus saves")?;
     }
 
-    // Remove existing saves & storage cleanly before extraction
-    for sub in ["saves", "storage"] {
-        let target = title_dir.join(sub);
-        if target.is_dir() {
-            fs::remove_dir_all(&target)?;
-        }
-    }
-
-    for i in 0..archive.len() {
-        let mut entry = archive.by_index(i)?;
-        let name = entry.name().replace('\\', "/");
-        if !(name.starts_with("saves/") || name.starts_with("storage/")) {
-            continue;
-        }
-        let out_path = title_dir.join(&name);
-        if entry.is_dir() {
-            fs::create_dir_all(&out_path)?;
-        } else {
-            if let Some(parent) = out_path.parent() {
-                fs::create_dir_all(parent)?;
+    // Extract into a staging folder first; the live profile is only swapped once it is complete.
+    let staging = title_dir.join(".restore-staging");
+    let _ = fs::remove_dir_all(&staging);
+    fs::create_dir_all(&staging)?;
+    let extracted = (|| -> Result<()> {
+        for i in 0..archive.len() {
+            let mut entry = archive.by_index(i)?;
+            let Some(rel) = entry.enclosed_name() else {
+                continue;
+            };
+            let name = rel.to_string_lossy().replace('\\', "/");
+            if !(name.starts_with("saves/") || name.starts_with("storage/")) {
+                continue;
             }
-            let mut out = File::create(&out_path)?;
-            std::io::copy(&mut entry, &mut out)?;
+            let out_path = staging.join(&rel);
+            if entry.is_dir() {
+                fs::create_dir_all(&out_path)?;
+            } else {
+                if let Some(parent) = out_path.parent() {
+                    fs::create_dir_all(parent)?;
+                }
+                let mut out = File::create(&out_path)?;
+                std::io::copy(&mut entry, &mut out)?;
+            }
         }
+        Ok(())
+    })();
+    if let Err(e) = extracted {
+        let _ = fs::remove_dir_all(&staging);
+        return Err(e.context("falha ao extrair o backup; seus saves atuais não foram alterados"));
     }
+    swap_profile_dirs(&staging, &title_dir)
+}
+
+fn has_existing_saves(title_dir: &Path) -> bool {
+    title_dir.join("saves").is_dir() || title_dir.join("storage").is_dir()
+}
+
+/// Replaces `saves\` and `storage\` in `title_dir` with the ones in `staging`, keeping the
+/// old folders until both new ones are in place, and restoring them on failure.
+fn swap_profile_dirs(staging: &Path, title_dir: &Path) -> Result<()> {
+    let old = title_dir.join(".swap-old");
+    let _ = fs::remove_dir_all(&old);
+    fs::create_dir_all(&old)?;
+    let mut moved_old: Vec<&str> = Vec::new();
+    let mut placed_new: Vec<&str> = Vec::new();
+    let result = (|| -> Result<()> {
+        for sub in ["saves", "storage"] {
+            let cur = title_dir.join(sub);
+            if cur.exists() {
+                fs::rename(&cur, old.join(sub))
+                    .with_context(|| format!("movendo {} (feche o jogo)", cur.display()))?;
+                moved_old.push(sub);
+            }
+        }
+        for sub in ["saves", "storage"] {
+            let src = staging.join(sub);
+            if src.exists() {
+                fs::rename(&src, title_dir.join(sub))?;
+                placed_new.push(sub);
+            }
+        }
+        Ok(())
+    })();
+    if let Err(e) = result {
+        for sub in &placed_new {
+            let _ = fs::remove_dir_all(title_dir.join(sub));
+        }
+        for sub in &moved_old {
+            let _ = fs::rename(old.join(sub), title_dir.join(sub));
+        }
+        let _ = fs::remove_dir_all(staging);
+        return Err(e.context("troca de perfil revertida; seus saves anteriores foram mantidos"));
+    }
+    let _ = fs::remove_dir_all(&old);
+    let _ = fs::remove_dir_all(staging);
     Ok(())
 }
 
@@ -270,24 +346,33 @@ pub fn migrate_saves_from(cfg: &LauncherConfig, source_folder: &str) -> Result<(
         anyhow::bail!("A pasta de origem é igual à pasta de saves atual.");
     }
 
-    // Automatic backup before migrating
-    if dest.join("saves").is_dir() || dest.join("storage").is_dir() {
-        let _ = create_save_backup(cfg, Some("pre-migration"));
+    // Mandatory backup before migrating: abort if it fails.
+    if has_existing_saves(&dest) {
+        create_save_backup(cfg, Some("pre-migration"))
+            .context("backup de segurança falhou; migração cancelada sem alterar seus saves")?;
     }
 
-    for sub in ["saves", "storage"] {
-        let target = dest.join(sub);
-        if target.is_dir() {
-            fs::remove_dir_all(&target)?;
+    let staging = dest.join(".migrate-staging");
+    let _ = fs::remove_dir_all(&staging);
+    let copied = (|| -> Result<()> {
+        for sub in ["saves", "storage"] {
+            copy_dir_recursive(&src.join(sub), &staging.join(sub))?;
         }
-        copy_dir_recursive(&src.join(sub), &target)?;
+        Ok(())
+    })();
+    if let Err(e) = copied {
+        let _ = fs::remove_dir_all(&staging);
+        return Err(
+            e.context("falha ao copiar os saves de origem; seus saves atuais não foram alterados")
+        );
     }
-    Ok(())
+    swap_profile_dirs(&staging, &dest)
 }
 
 fn copy_dir_recursive(src: &Path, dst: &Path) -> Result<()> {
     fs::create_dir_all(dst)?;
-    for ent in WalkDir::new(src).into_iter().flatten() {
+    for ent in WalkDir::new(src) {
+        let ent = ent?;
         let rel = ent.path().strip_prefix(src)?;
         let out = dst.join(rel);
         if ent.file_type().is_dir() {
@@ -300,4 +385,67 @@ fn copy_dir_recursive(src: &Path, dst: &Path) -> Result<()> {
         }
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn cfg_for(root: &Path) -> LauncherConfig {
+        LauncherConfig {
+            larp_dir: root.display().to_string(),
+            ..LauncherConfig::default()
+        }
+    }
+
+    #[test]
+    fn restore_rejects_incomplete_backup_without_touching_saves() {
+        let root = std::env::temp_dir().join(format!("larp-restore-test-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        let cfg = cfg_for(&root);
+        let title = resolve_title_data_dir(&cfg);
+        fs::create_dir_all(title.join("saves")).unwrap();
+        fs::create_dir_all(title.join("storage")).unwrap();
+        fs::write(title.join("saves").join("slot1"), b"mine").unwrap();
+
+        // A ZIP that only has saves/ is refused before anything is deleted.
+        let bad = root.join("bad.zip");
+        {
+            let mut z = ZipWriter::new(File::create(&bad).unwrap());
+            z.start_file("saves/slot1", SimpleFileOptions::default())
+                .unwrap();
+            z.write_all(b"other").unwrap();
+            z.finish().unwrap();
+        }
+        assert!(restore_save_backup(&cfg, &bad.display().to_string()).is_err());
+        assert_eq!(
+            fs::read(title.join("saves").join("slot1")).unwrap(),
+            b"mine"
+        );
+
+        // A complete backup restores, and a pre-restore safety backup is created.
+        let good = root.join("good.zip");
+        {
+            let mut z = ZipWriter::new(File::create(&good).unwrap());
+            z.start_file("saves/slot1", SimpleFileOptions::default())
+                .unwrap();
+            z.write_all(b"restored").unwrap();
+            z.start_file("storage/x", SimpleFileOptions::default())
+                .unwrap();
+            z.write_all(b"s").unwrap();
+            z.finish().unwrap();
+        }
+        restore_save_backup(&cfg, &good.display().to_string()).unwrap();
+        assert_eq!(
+            fs::read(title.join("saves").join("slot1")).unwrap(),
+            b"restored"
+        );
+        let backups: Vec<_> = fs::read_dir(backups_dir(&cfg)).unwrap().flatten().collect();
+        assert!(backups
+            .iter()
+            .any(|e| e.file_name().to_string_lossy().contains("pre-restore")));
+        assert!(!title.join(".restore-staging").exists());
+        assert!(!title.join(".swap-old").exists());
+        let _ = fs::remove_dir_all(&root);
+    }
 }

@@ -14,7 +14,6 @@ import type {
   ModsOverview,
   NativeLarpSettings,
   ProcessStatus,
-  ReleaseAssetInfo,
   ReleaseInfo,
   SaveBackupItem,
   SavesOverview,
@@ -75,7 +74,8 @@ const tauriApi = {
   setDefenderExclusion: (add: boolean) => invoke<void>("set_defender_exclusion", { add }),
 
   checkReleases: () => invoke<ReleaseInfo[]>("check_releases"),
-  installRelease: (asset: ReleaseAssetInfo) => invoke<BuildInfo>("install_release", { asset }),
+  installRelease: (tagName: string, assetName: string, backupSavesFirst: boolean) =>
+    invoke<BuildInfo>("install_release", { tagName, assetName, backupSavesFirst }),
 
   openPath: (path: string, selectFile = false) => invoke<void>("open_path", { path, selectFile }),
   openGraphicsSettings: () => invoke<void>("open_graphics_settings"),

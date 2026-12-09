@@ -33,6 +33,7 @@ export function CrashBanner({
                 </span>
               )}
             </div>
+            <p className="text-sm font-semibold text-[#FFD9E2]">{t(crash.titleKey)}</p>
             <p className="max-w-[68ch] text-[13px] text-[#F9E6EE]">{crash.cause}</p>
             <ul className="list-disc space-y-1 pl-4 text-xs text-[#DFC4D4]">
               {crash.fixes.map((fix, i) => (

@@ -61,7 +61,7 @@ export function Sidebar({
   return (
     <aside className="flex h-full w-[232px] shrink-0 flex-col border-r border-[var(--border-subtle)] bg-[var(--bg-rail)] select-none">
       {/* Primary navigation rail */}
-      <nav aria-label="Primary" className="flex-1 space-y-1 overflow-y-auto px-3 py-4">
+      <nav aria-label={t("shell.navPrimary")} className="flex-1 space-y-1 overflow-y-auto px-3 py-4">
         {NAV_ITEMS.map((item) => {
           const Icon = item.icon;
           const isActive = active === item.id;
@@ -94,13 +94,13 @@ export function Sidebar({
               {item.id === "updater" && hasUpdate && (
                 <span
                   className="h-2 w-2 rounded-full bg-[#4CE4F2]"
-                  title="Atualização disponível"
+                  title={t("shell.updateAvailable")}
                 />
               )}
               {item.id === "diagnostics" && processStatus.running && (
                 <span
                   className="h-2 w-2 animate-pulse rounded-full bg-[#FF6BB5]"
-                  title="Processo ativo"
+                  title={t("shell.processActive")}
                 />
               )}
             </button>
@@ -125,13 +125,7 @@ export function Sidebar({
                 health?.readyToLaunch ? "bg-[#3CE398]" : "bg-[#FFBE55]"
               }`}
             />
-            {health?.readyToLaunch
-              ? lang === "pt-BR"
-                ? "Pronto"
-                : "Ready"
-              : lang === "pt-BR"
-              ? "Atenção"
-              : "Check"}
+            {health?.readyToLaunch ? t("shell.ready") : t("shell.attention")}
           </span>
         </div>
 

@@ -126,7 +126,8 @@ pub fn evaluate_health(cfg: &LauncherConfig, hw: &HardwareInfo) -> HealthReport 
         .is_some_and(|g| g.vendor == "nvidia");
     let is_amd = hw.primary_gpu.as_ref().is_some_and(|g| g.vendor == "amd");
 
-    let (recommended_console, recommended_stream_budget, recommended_nv_heap) = if vram_mb >= 14000 {
+    let (recommended_console, recommended_stream_budget, recommended_nv_heap) = if vram_mb >= 14000
+    {
         ("series-x".to_owned(), None, 2048u32)
     } else if vram_mb >= 11000 {
         ("series-s".to_owned(), Some(3000u64), 2048u32)
@@ -188,7 +189,11 @@ pub fn evaluate_health(cfg: &LauncherConfig, hw: &HardwareInfo) -> HealthReport 
     }
 
     // 4. VRAM vs current profile mismatch hint
-    if vram_mb > 0 && vram_mb < 11000 && cfg.console_profile == "series-x" && cfg.env_options.stream_budget_mb.is_none() {
+    if vram_mb > 0
+        && vram_mb < 11000
+        && cfg.console_profile == "series-x"
+        && cfg.env_options.stream_budget_mb.is_none()
+    {
         items.push(HealthCheckItem {
             id: "vram_preset".into(),
             status: "warn".into(),
