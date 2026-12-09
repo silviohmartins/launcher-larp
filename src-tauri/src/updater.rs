@@ -253,17 +253,16 @@ fn http_client(timeout_secs: Option<u64>) -> Result<reqwest::Client> {
 /// Codeberg mirror (`larpcity/larp`) as a listing fallback.
 pub async fn fetch_releases() -> Result<Vec<ReleaseInfo>> {
     let client = http_client(Some(20))?;
-    let last_err;
-    match client.get(GITHUB_RELEASES_URL).send().await {
+    let last_err = match client.get(GITHUB_RELEASES_URL).send().await {
         Ok(resp) if resp.status().is_success() => {
             if let Ok(raw) = resp.json::<Vec<ApiRelease>>().await {
                 return Ok(convert_releases(raw, "github"));
             }
-            last_err = "GitHub: resposta inválida".into();
+            "GitHub: resposta inválida".to_owned()
         }
-        Ok(resp) => last_err = format!("GitHub: HTTP {}", resp.status()),
-        Err(e) => last_err = format!("GitHub: {e}"),
-    }
+        Ok(resp) => format!("GitHub: HTTP {}", resp.status()),
+        Err(e) => format!("GitHub: {e}"),
+    };
 
     if let Ok(resp) = client.get(CODEBERG_ORG_RELEASES_URL).send().await {
         if resp.status().is_success() {

@@ -46,15 +46,11 @@ fn classify_vendor(name: &str) -> String {
 
 fn is_integrated_gpu(name: &str, vram_mb: u64) -> bool {
     let lc = name.to_ascii_lowercase();
-    if lc.contains("uhd graphics")
+    lc.contains("uhd graphics")
         || lc.contains("iris")
         || lc.contains("radeon(tm) graphics")
-        || lc.contains("vega") && vram_mb <= 2048
+        || (lc.contains("vega") && vram_mb <= 2048)
         || lc.contains("microsoft basic")
-    {
-        return true;
-    }
-    false
 }
 
 /// Queries accurate GPU list with true >4GB VRAM from Windows registry `qwMemorySize`,
