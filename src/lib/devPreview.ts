@@ -3,6 +3,7 @@ import type {
   CacheOverview,
   ControlsConfig,
   CrashDiagnosis,
+  DiscordRpcStatus,
   HardwareInfo,
   HealthReport,
   LauncherConfig,
@@ -29,6 +30,9 @@ let previewConfig: LauncherConfig = {
   inputPreset: "auto",
   skipIntroArg: true,
   closeToTrayUnused: false,
+  discordRpcEnabled: true,
+  discordRpcShowIdle: true,
+  discordRpcLargeImage: "",
   envOptions: {
     streamBudgetMb: null,
     cardBudgetMb: null,
@@ -506,6 +510,18 @@ export const devPreviewApi = {
     previewConfig = { ...config };
     return { ...previewConfig };
   },
+  getDiscordStatus: async (): Promise<DiscordRpcStatus> => ({
+    enabled: previewConfig.discordRpcEnabled,
+    connected: previewConfig.discordRpcEnabled,
+    appId: "1580012706105266228",
+    lastError: null,
+  }),
+  reconnectDiscord: async (): Promise<DiscordRpcStatus> => ({
+    enabled: previewConfig.discordRpcEnabled,
+    connected: previewConfig.discordRpcEnabled,
+    appId: "1580012706105266228",
+    lastError: null,
+  }),
   getBuildInfo: async (): Promise<BuildInfo> => ({ ...previewBuild }),
   getHardwareAndHealth: async (): Promise<[HardwareInfo, HealthReport]> => [
     { ...previewHardware },

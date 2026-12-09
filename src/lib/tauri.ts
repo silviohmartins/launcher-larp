@@ -6,6 +6,7 @@ import type {
   CacheOverview,
   ControlsConfig,
   CrashDiagnosis,
+  DiscordRpcStatus,
   HardwareInfo,
   HealthReport,
   LauncherConfig,
@@ -27,6 +28,8 @@ const useDevPreview =
 const tauriApi = {
   getConfig: () => invoke<LauncherConfig>("get_config"),
   updateConfig: (config: LauncherConfig) => invoke<LauncherConfig>("update_config", { config }),
+  getDiscordStatus: () => invoke<DiscordRpcStatus>("get_discord_status"),
+  reconnectDiscord: () => invoke<DiscordRpcStatus>("reconnect_discord"),
   getBuildInfo: () => invoke<BuildInfo>("get_build_info"),
   getHardwareAndHealth: () => invoke<[HardwareInfo, HealthReport]>("get_hardware_and_health"),
 

@@ -16,6 +16,7 @@ use crate::config::{
     read_build_info, resolve_cache_dir, resolve_data_dir, resolve_title_data_dir, save_config,
 };
 use crate::crash::diagnose_exit;
+use crate::discord::DiscordManager;
 use crate::hardware::CREATE_NO_WINDOW;
 use crate::ini::{
     read_native_settings, resolve_controls_ini_path, sync_options_ini, write_native_settings,
@@ -76,13 +77,17 @@ impl LauncherRuntimeState {
 pub struct AppState {
     pub config: Mutex<LauncherConfig>,
     pub runtime: Arc<Mutex<LauncherRuntimeState>>,
+    pub discord: Arc<DiscordManager>,
 }
 
 impl AppState {
     pub fn new(config: LauncherConfig) -> Self {
+        let build_version = read_build_info(Path::new(config.larp_dir.trim())).version;
+        let discord = Arc::new(DiscordManager::new(&config, build_version));
         Self {
             config: Mutex::new(config),
             runtime: Arc::new(Mutex::new(LauncherRuntimeState::default())),
+            discord,
         }
     }
 }
@@ -555,12 +560,14 @@ pub fn launch_larp(app: &AppHandle, state: &AppState, preload_only: bool) -> Res
         rt.snapshot()
     };
     let _ = app.emit("larp-process-status", &status_snapshot);
+    state.discord.update_from_process(&status_snapshot, true);
 
     // Helper to stream lines
     let spawn_reader = |stream: Box<dyn std::io::Read + Send>,
                         runtime: Arc<Mutex<LauncherRuntimeState>>,
                         file: Arc<Mutex<File>>,
-                        app_handle: AppHandle| {
+                        app_handle: AppHandle,
+                        discord: Arc<DiscordManager>| {
         std::thread::spawn(move || {
             let reader = BufReader::new(stream);
             for line in reader.lines().map_while(Result::ok) {
@@ -596,6 +603,7 @@ pub fn launch_larp(app: &AppHandle, state: &AppState, preload_only: bool) -> Res
                 let _ = app_handle.emit("larp-log-line", &ev);
                 if let Some(st) = status_to_emit {
                     let _ = app_handle.emit("larp-process-status", &st);
+                    discord.update_from_process(&st, st.shader_done);
                 }
             }
         });
@@ -607,6 +615,7 @@ pub fn launch_larp(app: &AppHandle, state: &AppState, preload_only: bool) -> Res
             Arc::clone(&state.runtime),
             Arc::clone(&log_file),
             app.clone(),
+            Arc::clone(&state.discord),
         );
     }
     if let Some(err) = stderr {
@@ -615,11 +624,13 @@ pub fn launch_larp(app: &AppHandle, state: &AppState, preload_only: bool) -> Res
             Arc::clone(&state.runtime),
             Arc::clone(&log_file),
             app.clone(),
+            Arc::clone(&state.discord),
         );
     }
 
     // Waiter thread: monitors exit code and triggers crash diagnosis
     let runtime_arc = Arc::clone(&state.runtime);
+    let discord_arc = Arc::clone(&state.discord);
     let app_clone = app.clone();
     let title_data_clone = title_data_dir.clone();
     let log_path_clone = log_path.clone();
@@ -645,6 +656,7 @@ pub fn launch_larp(app: &AppHandle, state: &AppState, preload_only: bool) -> Res
             rt.snapshot()
         };
         let _ = app_clone.emit("larp-process-status", &snap);
+        discord_arc.update_from_process(&snap, true);
         if let Some(diag) = diagnosis {
             let _ = app_clone.emit("larp-crash-diagnosis", &diag);
         }

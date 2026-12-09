@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Save,
   Download,
@@ -8,11 +8,19 @@ import {
   Trash2,
   Info,
   Sun,
+  RefreshCw,
 } from "lucide-react";
 import { useI18n } from "../i18n";
 import { api } from "../lib/tauri";
-import type { LauncherConfig, NativeLarpSettings } from "../lib/types";
-import { PageHeader, SectionCard, SelectField, TextField, ToggleRow } from "../components/Field";
+import type { DiscordRpcStatus, LauncherConfig, NativeLarpSettings } from "../lib/types";
+import {
+  PageHeader,
+  SectionCard,
+  SelectField,
+  StatusPill,
+  TextField,
+  ToggleRow,
+} from "../components/Field";
 
 type SubTab = "video" | "perf" | "overlay" | "amd" | "share";
 
@@ -36,6 +44,27 @@ export function SettingsPage({
   const [saving, setSaving] = useState(false);
   const [newEnvKey, setNewEnvKey] = useState("");
   const [newEnvVal, setNewEnvVal] = useState("");
+  const [discordStatus, setDiscordStatus] = useState<DiscordRpcStatus | null>(null);
+  const [reconnectingDiscord, setReconnectingDiscord] = useState(false);
+
+  useEffect(() => {
+    if (tab !== "overlay") return;
+    let active = true;
+    const poll = () => {
+      api
+        .getDiscordStatus()
+        .then((st) => {
+          if (active) setDiscordStatus(st);
+        })
+        .catch(() => {});
+    };
+    poll();
+    const timer = window.setInterval(poll, 3000);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+    };
+  }, [tab]);
 
   const setN = <K extends keyof NativeLarpSettings>(key: K, val: NativeLarpSettings[K]) =>
     setDraftNative((prev) => ({ ...prev, [key]: val }));
@@ -62,11 +91,33 @@ export function SettingsPage({
     setSaving(true);
     try {
       await onSaveAll(draftCfg, draftNative);
+      api
+        .getDiscordStatus()
+        .then(setDiscordStatus)
+        .catch(() => {});
       onNotify("ok", "Configurações salvas em settings.ini, menu_style.ini e launcher.");
     } catch (e) {
       onNotify("error", String(e));
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handleReconnectDiscord = async () => {
+    setReconnectingDiscord(true);
+    try {
+      const st = await api.reconnectDiscord();
+      setDiscordStatus(st);
+      onNotify(
+        st.connected ? "ok" : "info",
+        st.connected
+          ? "Discord Rich Presence conectado."
+          : "Discord desktop não detectado no momento."
+      );
+    } catch (e) {
+      onNotify("error", String(e));
+    } finally {
+      setReconnectingDiscord(false);
     }
   };
 
@@ -893,120 +944,199 @@ export function SettingsPage({
 
       {/* TAB: OVERLAY F9 & LANGUAGE */}
       {tab === "overlay" && (
-        <SectionCard
-          title="Painel de Performance (F9), Idioma & Aparência"
-          subtitle="Gravado em settings.ini e menu_style.ini — sincronizado com o menu F10."
-        >
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            <SelectField
-              label="Idioma do Menu F10 / Overlay / CLI"
-              badge="settings.ini"
-              value={draftNative.language}
-              onChange={(v) => setN("language", v)}
-              options={[
-                { value: "default", label: "Automático (idioma do Windows)" },
-                { value: "pt-BR", label: "Português (Brasil)" },
-                { value: "en", label: "English" },
-                { value: "es", label: "Español" },
-                { value: "de", label: "Deutsch" },
-                { value: "fr", label: "Français" },
-                { value: "it", label: "Italiano" },
-                { value: "pl", label: "Polski" },
-                { value: "ru", label: "Русский (Russo)" },
-                { value: "tr", label: "Türkçe" },
-                { value: "zh-CN", label: "简体中文" },
-                { value: "zh-TW", label: "繁體中文" },
-              ]}
-            />
-            <SelectField
-              label="Painel F9 ao Iniciar"
-              badge="menu_style.ini"
-              value={draftNative.menuPerfOverlay}
-              onChange={(v) => setN("menuPerfOverlay", v)}
-              options={[
-                { value: "0", label: "Oculto (use F9 no jogo)" },
-                { value: "mini", label: "Pequeno (compacto)" },
-                { value: "1", label: "Médio (completo)" },
-              ]}
-            />
-            <SelectField
-              label="Canto do Painel F9"
-              badge="menu_style.ini"
-              value={draftNative.menuPanelCorner}
-              onChange={(v) => setN("menuPanelCorner", v)}
-              options={[
-                { value: "top-left", label: "Superior Esquerdo" },
-                { value: "top-right", label: "Superior Direito" },
-                { value: "bottom-left", label: "Inferior Esquerdo" },
-                { value: "bottom-right", label: "Inferior Direito" },
-              ]}
-            />
-            <SelectField
-              label="Escala do Painel"
-              badge="menu_style.ini"
-              value={draftNative.menuPanelScale}
-              onChange={(v) => setN("menuPanelScale", v)}
-              options={["50", "60", "70", "80", "90", "100", "110", "120", "130", "140", "150"].map(
-                (v) => ({ value: v, label: `${v}%` })
-              )}
-            />
-            <SelectField
-              label="Opacidade do Fundo"
-              badge="menu_style.ini"
-              value={draftNative.menuPanelOpacity}
-              onChange={(v) => setN("menuPanelOpacity", v)}
-              options={["0", "25", "50", "75", "100"].map((v) => ({ value: v, label: `${v}%` }))}
-            />
-            <SelectField
-              label="Cor do Painel"
-              badge="menu_style.ini"
-              value={draftNative.menuPanelColor}
-              onChange={(v) => setN("menuPanelColor", v)}
-              options={[
-                "black",
-                "graphite",
-                "midnight",
-                "navy",
-                "petrol",
-                "forest",
-                "plum",
-                "wine",
-                "violet",
-                "brown",
-              ].map((v) => ({ value: v, label: v }))}
-            />
-            <SelectField
-              label="Barra de Título Escura (Windows)"
-              badge="LARP_DARK_TITLE"
-              value={draftCfg.envOptions.darkTitle}
-              onChange={(v) => setE("darkTitle", v)}
-              options={[
-                { value: "auto", label: "Automático" },
-                { value: "1", label: "Sempre escura (1)" },
-                { value: "0", label: "Padrão clara (0)" },
-              ]}
-            />
-          </div>
+        <div className="space-y-5">
+          <SectionCard
+            title="Painel de Performance (F9), Idioma & Aparência"
+            subtitle="Gravado em settings.ini e menu_style.ini — sincronizado com o menu F10."
+          >
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              <SelectField
+                label="Idioma do Menu F10 / Overlay / CLI"
+                badge="settings.ini"
+                value={draftNative.language}
+                onChange={(v) => setN("language", v)}
+                options={[
+                  { value: "default", label: "Automático (idioma do Windows)" },
+                  { value: "pt-BR", label: "Português (Brasil)" },
+                  { value: "en", label: "English" },
+                  { value: "es", label: "Español" },
+                  { value: "de", label: "Deutsch" },
+                  { value: "fr", label: "Français" },
+                  { value: "it", label: "Italiano" },
+                  { value: "pl", label: "Polski" },
+                  { value: "ru", label: "Русский (Russo)" },
+                  { value: "tr", label: "Türkçe" },
+                  { value: "zh-CN", label: "简体中文" },
+                  { value: "zh-TW", label: "繁體中文" },
+                ]}
+              />
+              <SelectField
+                label="Painel F9 ao Iniciar"
+                badge="menu_style.ini"
+                value={draftNative.menuPerfOverlay}
+                onChange={(v) => setN("menuPerfOverlay", v)}
+                options={[
+                  { value: "0", label: "Oculto (use F9 no jogo)" },
+                  { value: "mini", label: "Pequeno (compacto)" },
+                  { value: "1", label: "Médio (completo)" },
+                ]}
+              />
+              <SelectField
+                label="Canto do Painel F9"
+                badge="menu_style.ini"
+                value={draftNative.menuPanelCorner}
+                onChange={(v) => setN("menuPanelCorner", v)}
+                options={[
+                  { value: "top-left", label: "Superior Esquerdo" },
+                  { value: "top-right", label: "Superior Direito" },
+                  { value: "bottom-left", label: "Inferior Esquerdo" },
+                  { value: "bottom-right", label: "Inferior Direito" },
+                ]}
+              />
+              <SelectField
+                label="Escala do Painel"
+                badge="menu_style.ini"
+                value={draftNative.menuPanelScale}
+                onChange={(v) => setN("menuPanelScale", v)}
+                options={["50", "60", "70", "80", "90", "100", "110", "120", "130", "140", "150"].map(
+                  (v) => ({ value: v, label: `${v}%` })
+                )}
+              />
+              <SelectField
+                label="Opacidade do Fundo"
+                badge="menu_style.ini"
+                value={draftNative.menuPanelOpacity}
+                onChange={(v) => setN("menuPanelOpacity", v)}
+                options={["0", "25", "50", "75", "100"].map((v) => ({ value: v, label: `${v}%` }))}
+              />
+              <SelectField
+                label="Cor do Painel"
+                badge="menu_style.ini"
+                value={draftNative.menuPanelColor}
+                onChange={(v) => setN("menuPanelColor", v)}
+                options={[
+                  "black",
+                  "graphite",
+                  "midnight",
+                  "navy",
+                  "petrol",
+                  "forest",
+                  "plum",
+                  "wine",
+                  "violet",
+                  "brown",
+                ].map((v) => ({ value: v, label: v }))}
+              />
+              <SelectField
+                label="Barra de Título Escura (Windows)"
+                badge="LARP_DARK_TITLE"
+                value={draftCfg.envOptions.darkTitle}
+                onChange={(v) => setE("darkTitle", v)}
+                options={[
+                  { value: "auto", label: "Automático" },
+                  { value: "1", label: "Sempre escura (1)" },
+                  { value: "0", label: "Padrão clara (0)" },
+                ]}
+              />
+            </div>
 
-          <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2">
-            <ToggleRow
-              label="Detalhes extras no painel pequeno"
-              badge="menu_style.ini"
-              checked={draftNative.menuPanelSmallDetail === "1"}
-              onChange={(v) => setN("menuPanelSmallDetail", v ? "1" : "0")}
-            />
-            <ToggleRow
-              label="Advisor de Hardware no Startup"
-              badge="menu_style.ini"
-              hint="Verifica shader heap e velocidade XMP/EXPO da RAM (editável no F10)."
-              checked={draftNative.menuAdvisor !== "0"}
-              onChange={(v) => {
-                setN("menuAdvisor", v ? "1" : "0");
-                setE("noAdvisor", false);
-              }}
-            />
-          </div>
-        </SectionCard>
+            <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2">
+              <ToggleRow
+                label="Detalhes extras no painel pequeno"
+                badge="menu_style.ini"
+                checked={draftNative.menuPanelSmallDetail === "1"}
+                onChange={(v) => setN("menuPanelSmallDetail", v ? "1" : "0")}
+              />
+              <ToggleRow
+                label="Advisor de Hardware no Startup"
+                badge="menu_style.ini"
+                hint="Verifica shader heap e velocidade XMP/EXPO da RAM (editável no F10)."
+                checked={draftNative.menuAdvisor !== "0"}
+                onChange={(v) => {
+                  setN("menuAdvisor", v ? "1" : "0");
+                  setE("noAdvisor", false);
+                }}
+              />
+            </div>
+          </SectionCard>
+
+          <SectionCard
+            title={t("settings.discordTitle")}
+            subtitle={t("settings.discordSub")}
+            action={
+              <div className="flex flex-wrap items-center gap-2">
+                <StatusPill
+                  tone={
+                    !draftCfg.discordRpcEnabled
+                      ? "neutral"
+                      : discordStatus?.connected
+                        ? "ok"
+                        : "warn"
+                  }
+                >
+                  <span
+                    className={`h-1.5 w-1.5 rounded-full ${
+                      !draftCfg.discordRpcEnabled
+                        ? "bg-[#8D80B2]"
+                        : discordStatus?.connected
+                          ? "bg-[#3CE398]"
+                          : "bg-[#FFBE55]"
+                    }`}
+                  />
+                  {!draftCfg.discordRpcEnabled
+                    ? t("settings.discordDisabled")
+                    : discordStatus?.connected
+                      ? t("settings.discordConnected")
+                      : t("settings.discordWaiting")}
+                </StatusPill>
+                {draftCfg.discordRpcEnabled && (
+                  <button
+                    type="button"
+                    onClick={handleReconnectDiscord}
+                    disabled={reconnectingDiscord}
+                    className="dusk-btn-secondary inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-[11px] font-semibold"
+                  >
+                    <RefreshCw
+                      className={`h-3 w-3 text-[#4CE4F2] ${
+                        reconnectingDiscord ? "animate-spin" : ""
+                      }`}
+                    />
+                    {t("settings.discordReconnect")}
+                  </button>
+                )}
+              </div>
+            }
+          >
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              <ToggleRow
+                label={t("settings.discordEnable")}
+                badge={`App ${discordStatus?.appId ?? "1580012706105266228"}`}
+                hint={t("settings.discordEnableHint")}
+                checked={draftCfg.discordRpcEnabled}
+                onChange={(v) => setDraftCfg((p) => ({ ...p, discordRpcEnabled: v }))}
+              />
+              <ToggleRow
+                label={t("settings.discordShowIdle")}
+                badge="RPC"
+                hint={t("settings.discordShowIdleHint")}
+                checked={draftCfg.discordRpcShowIdle}
+                disabled={!draftCfg.discordRpcEnabled}
+                onChange={(v) => setDraftCfg((p) => ({ ...p, discordRpcShowIdle: v }))}
+              />
+            </div>
+
+            <div className="mt-4 max-w-md">
+              <TextField
+                label={t("settings.discordLargeImage")}
+                badge="Art Asset"
+                placeholder="gta6_logo"
+                hint={t("settings.discordLargeImageHint")}
+                value={draftCfg.discordRpcLargeImage}
+                onChange={(v) => setDraftCfg((p) => ({ ...p, discordRpcLargeImage: v }))}
+              />
+            </div>
+          </SectionCard>
+        </div>
       )}
 
       {/* TAB: AMD RADEON */}

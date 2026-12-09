@@ -1,6 +1,6 @@
 [package]
 name = "larp-launcher"
-version = "1.1.0"
+version = "1.2.0"
 description = "Community desktop launcher for LarpCity (larpcity/larp — Xbox Series to Windows D3D12 compatibility layer)"
 authors = ["LARP Launcher Contributors"]
 license = "GPL-3.0-or-later"
@@ -28,3 +28,4 @@ chrono = { version = "0.4", features = ["serde"] }
 sysinfo = "0.33"
 regex = "1"
 anyhow = "1"
+discord-rich-presence = "1.1"

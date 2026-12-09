@@ -1,6 +1,7 @@
 mod cache;
 mod config;
 mod crash;
+mod discord;
 mod hardware;
 mod health;
 mod ini;
@@ -11,7 +12,7 @@ mod saves;
 mod updater;
 
 use std::path::{Path, PathBuf};
-use tauri::{AppHandle, State};
+use tauri::{AppHandle, Manager, State};
 
 use crate::config::{
     load_config, read_build_info, resolve_title_data_dir, save_config,
@@ -27,8 +28,8 @@ use crate::launcher::{
     open_windows_graphics_settings, run_zip_logs, stop_larp, AppState,
 };
 use crate::models::{
-    BuildInfo, CacheOverview, ControlsConfig, CrashDiagnosis, HardwareInfo, HealthReport,
-    LauncherConfig, LogLineEvent, ModsOverview, NativeLarpSettings, ProcessStatus,
+    BuildInfo, CacheOverview, ControlsConfig, CrashDiagnosis, DiscordRpcStatus, HardwareInfo,
+    HealthReport, LauncherConfig, LogLineEvent, ModsOverview, NativeLarpSettings, ProcessStatus,
     ReleaseAssetInfo, ReleaseInfo, SaveBackupItem, SavesOverview,
 };
 
@@ -45,7 +46,19 @@ fn get_config(state: State<'_, AppState>) -> LauncherConfig {
 fn update_config(state: State<'_, AppState>, config: LauncherConfig) -> Result<LauncherConfig, String> {
     save_config(&config).map_err(err_str)?;
     *state.config.lock().unwrap() = config.clone();
+    let build_version = read_build_info(Path::new(config.larp_dir.trim())).version;
+    state.discord.update_from_config(&config, build_version);
     Ok(config)
+}
+
+#[tauri::command]
+fn get_discord_status(state: State<'_, AppState>) -> DiscordRpcStatus {
+    state.discord.status()
+}
+
+#[tauri::command]
+fn reconnect_discord(state: State<'_, AppState>) -> DiscordRpcStatus {
+    state.discord.reconnect()
 }
 
 #[tauri::command]
@@ -338,9 +351,11 @@ async fn install_release(
         return Err("Feche o jogo antes de aplicar uma atualização.".into());
     }
     let cfg = state.config.lock().unwrap().clone();
-    updater::download_and_apply_release(&app, &cfg, asset)
+    let info = updater::download_and_apply_release(&app, &cfg, asset)
         .await
-        .map_err(err_str)
+        .map_err(err_str)?;
+    state.discord.update_from_config(&cfg, info.version.clone());
+    Ok(info)
 }
 
 #[tauri::command]
@@ -367,6 +382,8 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             get_config,
             update_config,
+            get_discord_status,
+            reconnect_discord,
             get_build_info,
             get_hardware_and_health,
             get_native_settings,
@@ -403,6 +420,12 @@ pub fn run() {
             open_graphics_settings,
             open_external_url,
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running LARP Launcher");
+        .build(tauri::generate_context!())
+        .expect("error while building LARP Launcher")
+        .run(|app_handle, event| {
+            if let tauri::RunEvent::Exit = event {
+                let state = app_handle.state::<AppState>();
+                state.discord.shutdown();
+            }
+        });
 }

@@ -106,6 +106,9 @@ export interface LauncherConfig {
   inputPreset: "auto" | "kbm" | "xbox" | "playstation";
   skipIntroArg: boolean;
   closeToTrayUnused: boolean;
+  discordRpcEnabled: boolean;
+  discordRpcShowIdle: boolean;
+  discordRpcLargeImage: string;
   envOptions: EnvOptions;
   bisectOptions: BisectOptions;
   amdOptions: AmdOptions;
@@ -368,4 +371,11 @@ export interface LogLineEvent {
   line: string;
   level: "info" | "warn" | "error" | "system";
   timestamp: string;
+}
+
+export interface DiscordRpcStatus {
+  enabled: boolean;
+  connected: boolean;
+  appId: string;
+  lastError: string | null;
 }

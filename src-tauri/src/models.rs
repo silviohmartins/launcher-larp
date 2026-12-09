@@ -36,6 +36,9 @@ pub struct LauncherConfig {
     pub input_preset: String,    // "auto" | "kbm" | "xbox" | "playstation"
     pub skip_intro_arg: bool,    // passes `-- -skipToIIS`
     pub close_to_tray_unused: bool,
+    pub discord_rpc_enabled: bool,
+    pub discord_rpc_show_idle: bool,
+    pub discord_rpc_large_image: String,
     pub env_options: EnvOptions,
     pub bisect_options: BisectOptions,
     pub amd_options: AmdOptions,
@@ -59,6 +62,9 @@ impl Default for LauncherConfig {
             input_preset: "auto".to_owned(),
             skip_intro_arg: true,
             close_to_tray_unused: false,
+            discord_rpc_enabled: true,
+            discord_rpc_show_idle: true,
+            discord_rpc_large_image: String::new(),
             env_options: EnvOptions::default(),
             bisect_options: BisectOptions::default(),
             amd_options: AmdOptions::default(),
@@ -703,6 +709,15 @@ pub struct LogLineEvent {
     pub line: String,
     pub level: String, // "info" | "warn" | "error" | "system"
     pub timestamp: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DiscordRpcStatus {
+    pub enabled: bool,
+    pub connected: bool,
+    pub app_id: String,
+    pub last_error: Option<String>,
 }
 
 #[cfg(test)]
