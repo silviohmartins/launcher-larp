@@ -1,113 +1,20 @@
 import { useEffect, useRef, useState } from "react";
-import { Save, Gamepad2, Keyboard, Sparkles, Plus, X } from "lucide-react";
+import { Save, Gamepad2, Keyboard, Sparkles, Plus, X, Pencil, AlertTriangle, Info } from "lucide-react";
 import { useI18n } from "../i18n";
 import { api } from "../lib/tauri";
 import type { ControlsConfig, LauncherConfig, NativeLarpSettings } from "../lib/types";
 import { diffConfig, isPatchEmpty, type ConfigPatch } from "../lib/configDraft";
+import {
+  BINDING_BY_KEY,
+  BINDING_GROUPS,
+  clearedBindingValue,
+  hasLayoutAmbiguousKey,
+  isBindingUnbound,
+  keyEventToLarpName,
+  mouseButtonToLarpName,
+  normalizeManualBinding,
+} from "../lib/controlsMapping";
 import { PageHeader, SectionCard, SelectField, TextField, ToggleRow } from "../components/Field";
-
-const BINDING_GROUPS: { title: string; keys: [string, string][] }[] = [
-  {
-    title: "controls.group.movement",
-    keys: [
-      ["move_up", "controls.bind.move_up"],
-      ["move_down", "controls.bind.move_down"],
-      ["move_left", "controls.bind.move_left"],
-      ["move_right", "controls.bind.move_right"],
-      ["sprint", "controls.bind.sprint"],
-      ["jump", "controls.bind.jump"],
-      ["crouch", "controls.bind.crouch"],
-      ["walk", "controls.bind.walk"],
-      ["enter_vehicle", "controls.bind.enter_vehicle"],
-      ["interact", "controls.bind.interact"],
-      ["cover", "controls.bind.cover"],
-      ["look_behind", "controls.bind.look_behind"],
-      ["focus", "controls.bind.focus"],
-      ["view", "controls.bind.view"],
-    ],
-  },
-  {
-    title: "controls.group.combat",
-    keys: [
-      ["shoot_key", "controls.bind.shoot_key"],
-      ["aim_key", "controls.bind.aim_key"],
-      ["reload", "controls.bind.reload"],
-      ["melee", "controls.bind.melee"],
-      ["weapon_wheel", "controls.bind.weapon_wheel"],
-      ["confirm", "controls.bind.confirm"],
-      ["cancel", "controls.bind.cancel"],
-      ["menu", "controls.bind.menu"],
-      ["pause", "controls.bind.pause"],
-      ["map", "controls.bind.map"],
-      ["dpad_up", "controls.bind.dpad_up"],
-      ["dpad_down", "controls.bind.dpad_down"],
-      ["dpad_left", "controls.bind.dpad_left"],
-      ["dpad_right", "controls.bind.dpad_right"],
-    ],
-  },
-  {
-    title: "controls.group.vehicles",
-    keys: [
-      ["handbrake", "controls.bind.handbrake"],
-      ["right_stick_mouse", "controls.bind.right_stick_mouse"],
-      ["horn", "controls.bind.horn"],
-      ["radio_wheel", "controls.bind.radio_wheel"],
-      ["headlights", "controls.bind.headlights"],
-      ["left_stick_drag", "controls.bind.left_stick_drag"],
-      ["right_stick_drag", "controls.bind.right_stick_drag"],
-      ["flight_throttle_up", "controls.bind.flight_throttle_up"],
-      ["flight_throttle_down", "controls.bind.flight_throttle_down"],
-      ["flight_pitch_down", "controls.bind.flight_pitch_down"],
-      ["flight_pitch_up", "controls.bind.flight_pitch_up"],
-      ["flight_roll_left", "controls.bind.flight_roll_left"],
-      ["flight_roll_right", "controls.bind.flight_roll_right"],
-      ["flight_yaw_left", "controls.bind.flight_yaw_left"],
-      ["flight_yaw_right", "controls.bind.flight_yaw_right"],
-      ["flight_fire", "controls.bind.flight_fire"],
-      ["flight_gear", "controls.bind.flight_gear"],
-    ],
-  },
-];
-
-function keyEventToLarpName(e: KeyboardEvent): string | null {
-  if (e.code === "Escape") return null;
-  if (e.code === "ShiftLeft" || e.code === "ShiftRight") return "SHIFT";
-  if (e.code === "ControlLeft" || e.code === "ControlRight") return "CTRL";
-  if (e.code === "AltLeft" || e.code === "AltRight") return "ALT";
-  if (e.code === "Space") return "SPACE";
-  if (e.code === "Enter") return "ENTER";
-  if (e.code === "Backspace") return "BACKSPACE";
-  if (e.code === "Tab") return "TAB";
-  if (e.code === "CapsLock") return "CAPSLOCK";
-  if (e.code === "ArrowUp") return "UP";
-  if (e.code === "ArrowDown") return "DOWN";
-  if (e.code === "ArrowLeft") return "LEFT";
-  if (e.code === "ArrowRight") return "RIGHT";
-  if (e.code === "NumpadAdd") return "NUMADD";
-  if (e.code === "NumpadSubtract") return "NUMSUBTRACT";
-  if (e.code.startsWith("Numpad") && e.code.length === 7) return "NUM" + e.code.slice(6);
-  if (e.code.startsWith("Key")) return e.code.slice(3).toUpperCase();
-  if (e.code.startsWith("Digit")) return e.code.slice(5);
-  if (e.code.startsWith("F") && /^F\d{1,2}$/.test(e.code)) return e.code;
-  return e.key.length === 1 ? e.key.toUpperCase() : e.code.toUpperCase();
-}
-
-function mouseButtonToLarpName(btn: number): string | null {
-  switch (btn) {
-    case 0:
-      return "MOUSE1";
-    case 2:
-      return "MOUSE2";
-    case 1:
-      return "MOUSE3";
-    case 3:
-      return "MOUSE4";
-    case 4:
-      return "MOUSE5";
-    default:
-      return null;
-  }
-}
 
 export function ControlsPage({
   config,
@@ -124,7 +31,7 @@ export function ControlsPage({
     patch: ConfigPatch,
     nextNative: NativeLarpSettings,
     nextControls: ControlsConfig
-  ) => Promise<LauncherConfig>;
+  ) => Promise<{ config: LauncherConfig; controls: ControlsConfig }>;
   onDirtyChange: (dirty: boolean) => void;
   onNotify: (tone: "ok" | "error" | "info", text: string) => void;
 }) {
@@ -144,7 +51,27 @@ export function ControlsPage({
   }, [dirty, onDirtyChange]);
   useEffect(() => () => onDirtyChange(false), [onDirtyChange]);
   const [capturing, setCapturing] = useState<{ key: string; append: boolean } | null>(null);
+  const [editing, setEditing] = useState<{ key: string; value: string } | null>(null);
+  const cancelEditRef = useRef(false);
   const [saving, setSaving] = useState(false);
+
+  const commitManualEdit = (iniKey: string, raw: string) => {
+    if (cancelEditRef.current) {
+      cancelEditRef.current = false;
+      setEditing(null);
+      return;
+    }
+    const normalized = normalizeManualBinding(raw, iniKey);
+    setDraftCtrl((p) => {
+      if ((p.bindings[iniKey] ?? "") === normalized) return p;
+      return {
+        ...p,
+        profile: "custom",
+        bindings: { ...p.bindings, [iniKey]: normalized },
+      };
+    });
+    setEditing(null);
+  };
 
   useEffect(() => {
     if (!capturing) return;
@@ -217,8 +144,9 @@ export function ControlsPage({
         draftNative,
         draftCtrl
       );
-      baseRef.current = { cfg: saved, native: draftNative, ctrl: draftCtrl };
-      setDraftCfg(saved);
+      baseRef.current = { cfg: saved.config, native: draftNative, ctrl: saved.controls };
+      setDraftCfg(saved.config);
+      setDraftCtrl(saved.controls);
       onNotify("ok", t("controls.saved"));
     } catch (e) {
       onNotify("error", String(e));
@@ -543,11 +471,18 @@ export function ControlsPage({
           </div>
         }
       >
+        <div className="mb-4 flex items-start gap-2.5 rounded-lg border border-[#3C306B]/70 bg-[#120D24] px-3.5 py-2.5 text-[11.5px] leading-relaxed text-[#BFB3DE]">
+          <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#4CE4F2]" />
+          <span>{t("controls.mappingInfo")}</span>
+        </div>
+
         {capturing && (
           <div className="mb-4 flex items-center justify-between rounded-lg border border-[#E12D87]/60 bg-[#E12D87]/15 px-4 py-3 text-xs font-semibold text-white">
             <span className="flex items-center gap-2">
               <Gamepad2 className="h-4 w-4 animate-pulse text-[#FF8CC7]" />
-              {t("controls.capturePrompt")} ({capturing.key}
+              {t("controls.capturePrompt")} (
+              {BINDING_BY_KEY[capturing.key] ? t(BINDING_BY_KEY[capturing.key].labelKey) : capturing.key}{" "}
+              <span className="font-mono text-[11px] text-[#FFC5E3]">[{capturing.key}]</span>
               {capturing.append ? ` + ${t("controls.alternative")}` : ""})
             </span>
             <button
@@ -568,49 +503,110 @@ export function ControlsPage({
                 {t(group.title)}
               </h4>
               <div className="grid grid-cols-1 gap-x-4 gap-y-1 sm:grid-cols-2 lg:grid-cols-3">
-                {group.keys.map(([key, labelKey]) => {
+                {group.items.map((item) => {
+                  const key = item.iniKey;
                   const val = draftCtrl.bindings[key] ?? "";
+                  const unbound = isBindingUnbound(val);
                   const active = capturing?.key === key;
+                  const isEditing = editing?.key === key;
+                  const ambiguous = hasLayoutAmbiguousKey(val);
+                  const tooltip = [
+                    `controls.ini: ${key} → ${item.xboxButton}`,
+                    item.noteKey ? t(item.noteKey) : "",
+                  ]
+                    .filter(Boolean)
+                    .join(" · ");
                   return (
                     <div
                       key={key}
                       className="flex items-center justify-between gap-2 border-b border-[var(--border-subtle)] py-2"
                     >
-                      <span className="truncate text-xs text-[#D6CEEC]" title={key}>
-                        {t(labelKey)}
+                      <span className="truncate text-xs text-[#D6CEEC]" title={tooltip}>
+                        {t(item.labelKey)}
                       </span>
-                      <div className="flex items-center gap-1">
-                        <button
-                          type="button"
-                          onClick={() => setCapturing({ key, append: false })}
-                          className={`min-w-[82px] rounded-md border px-2.5 py-1 font-mono text-[11px] font-semibold transition ${
-                            active
-                              ? "border-[#E12D87] bg-[#E12D87]/25 text-white"
-                              : val
-                              ? "border-[#3C306B] bg-[#0D0A1B] text-[#FAF7FF] hover:border-[#E12D87]/60"
-                              : "border-dashed border-[var(--border-subtle)] bg-transparent text-[#8D80B2] hover:text-[#CBC2E3]"
-                          }`}
-                        >
-                          {active ? "..." : val || t("controls.unbound")}
-                        </button>
-                        {val && val.toLowerCase() !== "none" && (
+                      <div className="flex shrink-0 items-center gap-1">
+                        {ambiguous && !isEditing && (
+                          <span
+                            title={t("controls.abntWarning")}
+                            className="inline-flex items-center text-[#FFBE55]"
+                          >
+                            <AlertTriangle className="h-3.5 w-3.5" />
+                          </span>
+                        )}
+                        {isEditing ? (
+                          <input
+                            type="text"
+                            autoFocus
+                            value={editing.value}
+                            placeholder={t("controls.editRawPlaceholder")}
+                            onChange={(e) => setEditing({ key, value: e.target.value })}
+                            onBlur={() => commitManualEdit(key, editing.value)}
+                            onKeyDown={(e) => {
+                              if (e.key === "Enter") {
+                                e.preventDefault();
+                                commitManualEdit(key, editing.value);
+                              } else if (e.key === "Escape") {
+                                e.preventDefault();
+                                cancelEditRef.current = true;
+                                setEditing(null);
+                              }
+                            }}
+                            className="w-[108px] rounded-md border border-[#4CE4F2] bg-[#0D0A1B] px-2 py-1 font-mono text-[11px] font-semibold text-[#FAF7FF] outline-none"
+                          />
+                        ) : (
                           <button
                             type="button"
-                            onClick={() => setCapturing({ key, append: true })}
+                            onClick={() => {
+                              setEditing(null);
+                              setCapturing({ key, append: false });
+                            }}
+                            title={val.trim().toLowerCase() === "none" ? `${key} = none` : undefined}
+                            className={`min-w-[82px] rounded-md border px-2.5 py-1 font-mono text-[11px] font-semibold transition ${
+                              active
+                                ? "border-[#E12D87] bg-[#E12D87]/25 text-white"
+                                : !unbound
+                                ? "border-[#3C306B] bg-[#0D0A1B] text-[#FAF7FF] hover:border-[#E12D87]/60"
+                                : "border-dashed border-[var(--border-subtle)] bg-transparent text-[#8D80B2] hover:text-[#CBC2E3]"
+                            }`}
+                          >
+                            {active ? "..." : unbound ? t("controls.unbound") : val}
+                          </button>
+                        )}
+                        {!unbound && !isEditing && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEditing(null);
+                              setCapturing({ key, append: true });
+                            }}
                             title={t("controls.addAltKey")}
                             className="rounded p-1 text-[#8D80B2] transition hover:text-[#4CE4F2]"
                           >
                             <Plus className="h-3 w-3" />
                           </button>
                         )}
-                        {val && (
+                        {!isEditing && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setCapturing(null);
+                              cancelEditRef.current = false;
+                              setEditing({ key, value: val });
+                            }}
+                            title={t("controls.editRawKey")}
+                            className="rounded p-1 text-[#8D80B2] transition hover:text-[#FFBE55]"
+                          >
+                            <Pencil className="h-3 w-3" />
+                          </button>
+                        )}
+                        {!unbound && !isEditing && (
                           <button
                             type="button"
                             onClick={() =>
                               setDraftCtrl((p) => ({
                                 ...p,
                                 profile: "custom",
-                                bindings: { ...p.bindings, [key]: "" },
+                                bindings: { ...p.bindings, [key]: clearedBindingValue(key) },
                               }))
                             }
                             title={t("controls.clearKey")}

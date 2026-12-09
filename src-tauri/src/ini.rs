@@ -992,4 +992,58 @@ mod tests {
             Some("NUM6, L")
         );
     }
+
+    #[test]
+    fn controls_ini_roundtrips_hex_vk_codes_and_none_overrides() {
+        let root = std::env::temp_dir().join(format!("larp-hex-vk-test-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        let larp_dir = root.join("Larp");
+        let title_dir = larp_dir.join("data").join("7952987A");
+        fs::create_dir_all(&title_dir).unwrap();
+
+        let mut cfg = ControlsConfig::default();
+        cfg.profile = "custom".into();
+        cfg.keyboard_driving = true;
+        cfg.bindings.insert("crouch".into(), "SHIFT".into());
+        cfg.bindings.insert("sprint".into(), "SPACE".into());
+        cfg.bindings.insert("reload".into(), "CTRL".into());
+        cfg.bindings.insert("jump".into(), "B".into());
+        cfg.bindings.insert("view".into(), "V, M".into());
+        cfg.bindings.insert("map".into(), "none".into());
+        cfg.bindings.insert("radio_wheel".into(), "0xDC".into());
+        cfg.bindings.insert("walk".into(), "".into());
+
+        write_controls_ini(&larp_dir, &title_dir, &cfg).unwrap();
+        let raw = fs::read_to_string(larp_dir.join("controls.ini")).unwrap();
+        assert!(raw.contains("map = none"));
+        assert!(raw.contains("radio_wheel = 0xDC"));
+        assert!(!raw.contains("walk ="));
+
+        let loaded = read_controls_ini(&larp_dir, &title_dir);
+        assert_eq!(
+            loaded.bindings.get("crouch").map(String::as_str),
+            Some("SHIFT")
+        );
+        assert_eq!(
+            loaded.bindings.get("sprint").map(String::as_str),
+            Some("SPACE")
+        );
+        assert_eq!(
+            loaded.bindings.get("reload").map(String::as_str),
+            Some("CTRL")
+        );
+        assert_eq!(loaded.bindings.get("jump").map(String::as_str), Some("B"));
+        assert_eq!(
+            loaded.bindings.get("view").map(String::as_str),
+            Some("V, M")
+        );
+        assert_eq!(loaded.bindings.get("map").map(String::as_str), Some("none"));
+        assert_eq!(
+            loaded.bindings.get("radio_wheel").map(String::as_str),
+            Some("0xDC")
+        );
+        assert_eq!(loaded.bindings.get("walk").map(String::as_str), Some(""));
+
+        let _ = fs::remove_dir_all(&root);
+    }
 }

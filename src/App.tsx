@@ -310,13 +310,13 @@ export function App() {
     patch: ConfigPatch,
     nextNative: NativeLarpSettings,
     nextControls: ControlsConfig
-  ): Promise<LauncherConfig> => {
+  ): Promise<{ config: LauncherConfig; controls: ControlsConfig }> => {
     const savedCfg = await saveConfigPatch(patch);
     await api.saveNativeSettings(nextNative);
     setNativeSettings(nextNative);
     const savedCtrl = await api.saveControls(nextControls);
     setControls(savedCtrl);
-    return savedCfg;
+    return { config: savedCfg, controls: savedCtrl };
   };
 
   const handleDraftDirty = useCallback((dirty: boolean) => {

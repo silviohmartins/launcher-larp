@@ -215,7 +215,7 @@ let previewControls: ControlsConfig = {
     weapon_wheel: "TAB",
     confirm: "ENTER",
     cancel: "BACKSPACE",
-    menu: "M",
+    menu: "ESC",
     pause: "P",
     map: "M",
     handbrake: "SPACE",
@@ -549,6 +549,26 @@ export const devPreviewApi = {
     ...previewControls,
     profile: preset,
     keyboardDriving: preset === "classic",
+    bindings:
+      preset === "classic"
+        ? {
+            ...previewControls.bindings,
+            crouch: "SHIFT",
+            sprint: "SPACE",
+            reload: "CTRL",
+            cancel: "BACKSPACE",
+            jump: "B",
+            enter_vehicle: "F, E",
+            interact: "none",
+            cover: "Q, MOUSE3",
+            view: "V, M",
+            map: "none",
+            walk: "G",
+            horn: "G",
+            radio_wheel: "Q",
+            headlights: "H",
+          }
+        : { ...previewControls.bindings },
   }),
   exportSettingsFile: async (): Promise<void> => {},
   importSettingsFile: async (): Promise<[NativeLarpSettings, ControlsConfig, number]> => [
