@@ -179,9 +179,10 @@ pub fn diagnose_exit(
             title_key: "crash.device_removed".into(),
             cause: "DXGI_ERROR_DEVICE_REMOVED (GPU reset / shader heap ou VRAM esgotados).".into(),
             fixes: vec![
-                "NVIDIA: aplique o NVIDIA Shader Heap (1024 MiB para 8–10 GB VRAM ou 2048 MiB para 12 GB+) no botão de correção rápida.".into(),
-                "GPUs 8–12 GB: use o perfil Series S e defina stream_budget = 2500 MB (ou 2000 MB em 8 GB).".into(),
-                "AMD: use o canal AMD (amd-test) na aba Atualizações e limpe o cache se atualizou o driver.".into(),
+                "NVIDIA: aplique o NVIDIA Shader Heap (1024 MiB para 8–10 GB VRAM ou 2048 MiB para 12 GB+) no botão de correção rápida. Se criou perfil manual no NVIDIA Profile Inspector para larp.exe, remova-o antes (pode sobrescrever com valor menor).".into(),
+                "OptiScaler com entrada DLSS: desligue o upscaler no menu F10 antes de carregar um save e ligue novamente após carregar.".into(),
+                "GPUs 8–12 GB: use o perfil Series S e defina stream_budget = 2500–3000 MB (ou 2000 MB em 8 GB).".into(),
+                "AMD: use a build Windows AMD (v1.3.0+) na aba Atualizações e limpe o cache se atualizou o driver.".into(),
                 "Para investigar a causa exata, ative LARP_D3D12_DRED=1 na aba Diagnóstico e gere o zip-logs.".into(),
             ],
             suggested_action: Some("fix_nv_profile".into()),
@@ -262,7 +263,7 @@ pub fn diagnose_exit(
                     format!("O processo encerrou com código {exit_code} ({hex_code})."),
                     vec![
                         "Verifique as últimas linhas do play.log na aba Diagnóstico.".into(),
-                        "Use 'Gerar ZIP de Logs' para empacotar logs sanitizados.".into(),
+                        "Use 'Gerar ZIP de Logs' (inclui play.log, BUILD.txt e notas de cache\\pipelines\\; revise antes de compartilhar).".into(),
                     ],
                 )
             };
@@ -290,7 +291,7 @@ fn extract_latest_crash_offset(crashes_path: &Path) -> (Option<String>, Option<S
     if lines.is_empty() {
         return (None, None);
     }
-    let start = lines.len().saturating_sub(25);
+    let start = lines.len().saturating_sub(40);
     let tail = lines[start..].join("\n");
     let re = Regex::new(r"dll(\+0x[0-9a-fA-F]+)").ok();
     let offset = re.and_then(|r| {

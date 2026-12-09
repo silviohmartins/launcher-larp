@@ -266,6 +266,13 @@ pub fn launch_larp(app: &AppHandle, state: &AppState, preload_only: bool) -> Res
     if !env.fg_pace_made {
         cmd.env("LARP_FG_PACE_MADE", "0");
     }
+    if env.slfg_no_camera {
+        cmd.env("LARP_SLFG_NO_CAMERA", "1");
+    }
+    let dlss_preset = env.dlss_preset.trim();
+    if !dlss_preset.is_empty() && !dlss_preset.eq_ignore_ascii_case("default") {
+        cmd.env("LARP_DLSS_PRESET", dlss_preset);
+    }
     if !env.reflex_sleep {
         cmd.env("LARP_REFLEX_SLEEP", "0");
     }
@@ -353,8 +360,18 @@ pub fn launch_larp(app: &AppHandle, state: &AppState, preload_only: bool) -> Res
     if matches!(env.nvidia_shadow_replace.as_str(), "o3" | "od" | "0") {
         cmd.env("LARP_NVIDIA_SHADOW_REPLACE", &env.nvidia_shadow_replace);
     }
+    let host_float = env.host_float.trim();
+    if !host_float.is_empty()
+        && host_float != "0"
+        && !host_float.eq_ignore_ascii_case("off")
+    {
+        cmd.env("LARP_HOST_FLOAT", host_float);
+    }
     if env.audio_lock {
         cmd.env("LARP_AUDIO_LOCK", "1");
+    }
+    if !env.dsp_reverb {
+        cmd.env("LARP_DSP_REVERB", "0");
     }
     if env.texture_at_cache {
         cmd.env("LARP_TEXTURE_AT_CACHE", "1");
@@ -437,6 +454,12 @@ pub fn launch_larp(app: &AppHandle, state: &AppState, preload_only: bool) -> Res
     if amd.amd_glass_prepass {
         cmd.env("LARP_AMD_GLASS_PREPASS", "1");
     }
+    if amd.pack_copies == "0" || amd.pack_copies == "1" {
+        cmd.env("LARP_PACK_COPIES", &amd.pack_copies);
+    }
+    if !amd.owned_slab {
+        cmd.env("LARP_OWNED_SLAB", "0");
+    }
     if amd.fsr_auto_exposure == "0" {
         cmd.env("LARP_FSR_AUTO_EXPOSURE", "0");
     }
@@ -460,6 +483,9 @@ pub fn launch_larp(app: &AppHandle, state: &AppState, preload_only: bool) -> Res
     }
     if b.disable_pipeline_blobs {
         cmd.env("LARP_PIPELINE_BLOBS", "0");
+    }
+    if b.disable_skip_untouched_lists {
+        cmd.env("LARP_OPT_SKIP_UNTOUCHED_LISTS", "0");
     }
     if b.stacks_at_kill {
         cmd.env("LARP_STACKS_AT_KILL", "1");
@@ -691,6 +717,14 @@ pub fn run_zip_logs(cfg: &LauncherConfig) -> Result<String> {
     cmd.current_dir(larp_dir);
     cmd.env("LARP_DATA_DIR", resolve_data_dir(cfg));
     cmd.env("LARP_CACHE_DIR", resolve_cache_dir(cfg));
+    if !cfg.pipeline_cache_dir.trim().is_empty() {
+        cmd.env("LARP_PIPELINE_CACHE_DIR", cfg.pipeline_cache_dir.trim());
+    }
+    let title_data_dir = resolve_title_data_dir(cfg);
+    let controls_ini = resolve_controls_ini_path(larp_dir, &title_data_dir);
+    if controls_ini.is_file() {
+        cmd.env("LARP_CONTROLS_INI", &controls_ini);
+    }
     #[cfg(windows)]
     cmd.creation_flags(CREATE_NO_WINDOW);
 

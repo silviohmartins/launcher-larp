@@ -19,14 +19,26 @@ pub fn scan_mods_and_runtimes(larp_dir: &Path) -> ModsOverview {
 
     let mut mods = Vec::new();
     let mut seen = HashSet::new();
+    let mut seen_vicehook = false;
 
     for (label, dir) in search_dirs {
         let Ok(rd) = fs::read_dir(&dir) else { continue };
-        for ent in rd.flatten() {
-            let path = ent.path();
-            if !path.is_file() {
-                continue;
-            }
+        let entries: Vec<PathBuf> = rd.flatten().map(|e| e.path()).filter(|p| p.is_file()).collect();
+
+        // Mirror v1.3.0 `apps/larp/src/mods.rs`: when an enabled `ViceHook.dll` is loaded from a
+        // folder (and not shadowed by an earlier folder), `.asi` files in that same folder are
+        // delegated to ViceHook so larp does not load them a second time.
+        let folder_has_active_vicehook = !seen_vicehook
+            && entries.iter().any(|p| {
+                p.file_name()
+                    .and_then(|n| n.to_str())
+                    .is_some_and(|n| n.eq_ignore_ascii_case("vicehook.dll"))
+            });
+        if folder_has_active_vicehook {
+            seen_vicehook = true;
+        }
+
+        for path in entries {
             let Some(file_name) = path.file_name().and_then(|n| n.to_str()).map(str::to_owned) else {
                 continue;
             };
@@ -56,6 +68,11 @@ pub fn scan_mods_and_runtimes(larp_dir: &Path) -> ModsOverview {
                 continue;
             }
             let size_bytes = fs::metadata(&path).map_or(0, |m| m.len());
+            let delegated_to_host = if folder_has_active_vicehook && enabled && ext == "asi" {
+                Some("ViceHook.dll".to_owned())
+            } else {
+                None
+            };
             mods.push(ModItem {
                 name: base_name,
                 file_name,
@@ -64,10 +81,18 @@ pub fn scan_mods_and_runtimes(larp_dir: &Path) -> ModsOverview {
                 enabled,
                 size_bytes,
                 source_dir: label.to_owned(),
+                delegated_to_host,
             });
         }
     }
     mods.sort_by(|a, b| a.name.to_ascii_lowercase().cmp(&b.name.to_ascii_lowercase()));
+
+    let shader_replace_dir = bin_dir.join("shader-replace");
+    let shader_replace_detail = if shader_replace_dir.join("heap-2097152").is_dir() {
+        "bin\\shader-replace\\ + heap-2097152\\ (obrigatório)"
+    } else {
+        "bin\\shader-replace\\ (obrigatório)"
+    };
 
     let runtimes = vec![
         check_runtime(
@@ -80,23 +105,23 @@ pub fn scan_mods_and_runtimes(larp_dir: &Path) -> ModsOverview {
         check_runtime(
             "shaders",
             "Replacement Shaders (.dxil)",
-            &bin_dir.join("shader-replace"),
+            &shader_replace_dir,
             true,
-            "bin\\shader-replace\\ (obrigatório)",
+            shader_replace_detail,
         ),
         check_runtime(
             "dlss",
             "NVIDIA DLSS / DLSS-G",
             &bin_dir.join("dlss").join("nvngx_dlss.dll"),
             false,
-            "bin\\dlss\\nvngx_dlss.dll",
+            "bin\\dlss\\nvngx_dlss.dll (incluso no FULL.zip; necessário para DLSS / DLSS-G)",
         ),
         check_runtime(
             "fsr",
             "AMD FidelityFX FSR",
             &bin_dir.join("fsr").join("amd_fidelityfx_loader_dx12.dll"),
             false,
-            "bin\\fsr\\amd_fidelityfx_loader_dx12.dll",
+            "bin\\fsr\\amd_fidelityfx_loader_dx12.dll (incluso no FULL.zip; necessário para FSR / FSR FG)",
         ),
         check_runtime(
             "sdl3",

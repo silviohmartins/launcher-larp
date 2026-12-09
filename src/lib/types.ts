@@ -21,6 +21,8 @@ export interface EnvOptions {
   hdrPaperWhite: number | null;
   fgHudless: boolean;
   fgPaceMade: boolean;
+  slfgNoCamera: boolean;
+  dlssPreset: string;
   reflexSleep: boolean;
   mfgUnlockerDll: string;
   streamlineDir: string;
@@ -47,7 +49,9 @@ export interface EnvOptions {
   descriptorStripes: string;
   inlineSmallCopies: boolean;
   nvidiaShadowReplace: string;
+  hostFloat: string;
   audioLock: boolean;
+  dspReverb: boolean;
   textureAtCache: boolean;
   copyMemo: boolean;
   dstorageWorkers: number | null;
@@ -76,6 +80,8 @@ export interface AmdOptions {
   evenPacing: boolean;
   deferDiscards: boolean;
   amdGlassPrepass: boolean;
+  packCopies: string;
+  ownedSlab: boolean;
   fsrAutoExposure: string;
   fsrPreExposure: string;
 }
@@ -87,6 +93,7 @@ export interface BisectOptions {
   disableByteViews: boolean;
   disableShaderReplace: boolean;
   disablePipelineBlobs: boolean;
+  disableSkipUntouchedLists: boolean;
   stacksAtKill: boolean;
   disableWatchdog: boolean;
   allowNoRt: boolean;
@@ -267,6 +274,7 @@ export interface ModItem {
   enabled: boolean;
   sizeBytes: number;
   sourceDir: string;
+  delegatedToHost?: string | null;
 }
 
 export interface RuntimeComponent {

@@ -154,6 +154,13 @@ export function ModsPage({
                     <StatusPill tone={mod.enabled ? "ok" : "neutral"}>
                       {mod.enabled ? "Ativo" : "Desativado"}
                     </StatusPill>
+                    {mod.delegatedToHost && (
+                      <span
+                        title={`Na v1.3.0+, o larp.exe deixa arquivos .asi nesta pasta para o ${mod.delegatedToHost} carregar, evitando carregamento duplo.`}
+                      >
+                        <StatusPill tone="info">via {mod.delegatedToHost}</StatusPill>
+                      </span>
+                    )}
                   </div>
                   <div className="mt-0.5 font-mono text-[11px] text-[#A396C6]">
                     {mod.sourceDir} · {formatBytes(mod.sizeBytes)}

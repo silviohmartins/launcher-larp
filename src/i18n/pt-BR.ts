@@ -79,6 +79,7 @@ export const ptBR: Record<string, string> = {
   "dash.lastPlayed": "Última sessão",
 
   "health.larp_runtime": "Runtime LARP",
+  "health.upscaler_runtimes": "Runtimes de Upscaler / FG",
   "health.game_dir": "Arquivos do Jogo",
   "health.ttdb_graphics": "Banco de Texturas (ttdb_graphics)",
   "health.nv_heap": "NVIDIA Shader Heap (0x001ABC0F)",
@@ -159,7 +160,7 @@ export const ptBR: Record<string, string> = {
   "updater.cacheImpact": "Impacto no Cache de Shaders",
 
   "diag.title": "Diagnóstico, Logs ao Vivo & Bisect",
-  "diag.subtitle": "Acompanhe o play.log em tempo real, gere pacotes sanitizados com larp zip-logs e use flags de investigação para bugs de GPU.",
+  "diag.subtitle": "Acompanhe o play.log em tempo real, gere pacotes de diagnóstico com larp zip-logs (inclui BUILD.txt e notas de cache\\pipelines\\; revise antes de compartilhar) e use flags de investigação para bugs de GPU.",
   "diag.zipLogs": "Gerar ZIP de Logs (zip-logs)",
   "diag.loadDiskLog": "Recarregar play.log do disco",
   "diag.clearView": "Limpar visualização",

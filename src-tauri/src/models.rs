@@ -95,6 +95,8 @@ pub struct EnvOptions {
     pub hdr_paper_white: Option<u32>,
     pub fg_hudless: bool,        // default true; false => LARP_FG_HUDLESS=0
     pub fg_pace_made: bool,      // default true; false => LARP_FG_PACE_MADE=0
+    pub slfg_no_camera: bool,    // LARP_SLFG_NO_CAMERA=1 (v1.3.0, #3838 diagnostic)
+    pub dlss_preset: String,     // "default" (M) | "J" | "K" | "L" | "M" | "0" | A..O (LARP_DLSS_PRESET)
     pub reflex_sleep: bool,      // default true; false => LARP_REFLEX_SLEEP=0
     pub mfg_unlocker_dll: String,
     pub streamline_dir: String,
@@ -126,7 +128,9 @@ pub struct EnvOptions {
     pub descriptor_stripes: String,     // "0" | "1" | "2" (v1.2.3, #1064)
     pub inline_small_copies: bool,      // LARP_INLINE_SMALL_COPIES=1 (v1.2.4 UMA/APU opt-in)
     pub nvidia_shadow_replace: String,  // "auto" | "o3" | "od" | "0" (LARP_NVIDIA_SHADOW_REPLACE)
+    pub host_float: String,             // "0" | "1" | bitmask "1".."7" (LARP_HOST_FLOAT, v1.3.0 NVIDIA opt-in)
     pub audio_lock: bool,               // LARP_AUDIO_LOCK=1
+    pub dsp_reverb: bool,               // default true; false => LARP_DSP_REVERB=0 (v1.3.0)
     pub texture_at_cache: bool,         // LARP_TEXTURE_AT_CACHE=1 (v1.2.0)
     pub copy_memo: bool,                // LARP_COPY_MEMO=1 (v1.2.0)
     pub dstorage_workers: Option<u32>,
@@ -160,6 +164,8 @@ impl Default for EnvOptions {
             hdr_paper_white: None,
             fg_hudless: true,
             fg_pace_made: true,
+            slfg_no_camera: false,
+            dlss_preset: "default".to_owned(),
             reflex_sleep: true,
             mfg_unlocker_dll: String::new(),
             streamline_dir: String::new(),
@@ -186,7 +192,9 @@ impl Default for EnvOptions {
             descriptor_stripes: "0".to_owned(),
             inline_small_copies: false,
             nvidia_shadow_replace: "auto".to_owned(),
+            host_float: "0".to_owned(),
             audio_lock: false,
+            dsp_reverb: true,
             texture_at_cache: false,
             copy_memo: false,
             dstorage_workers: None,
@@ -203,11 +211,11 @@ impl Default for EnvOptions {
     }
 }
 
-/// AMD Radeon (`v1.2.4-amd` / `release/amd-v1.2.4`) options.
+/// AMD Radeon (`v1.3.0` / `release/amd-v1.3.0`) options.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct AmdOptions {
-    pub antilag2: bool,            // legacy env override (v1.2.4-amd exposes antilag2 in settings.ini)
+    pub antilag2: bool,            // legacy env override (v1.2.4+ AMD exposes antilag2 in settings.ini)
     pub fsr_fg_version: String,    // "" / "default" | "3.1" | "4.0" | "3.1.6" (LARP_FSR_FG_VERSION + options.ini)
     pub cores: String,             // "fast" | "ccd" | "title" | "free" (LARP_CORES)
     pub no_live_quads: String,     // "auto" | "all" | "0" | custom hashes
@@ -220,6 +228,8 @@ pub struct AmdOptions {
     pub even_pacing: bool,         // LARP_EVEN_PACING=1
     pub defer_discards: bool,      // LARP_DEFER_DISCARDS=1
     pub amd_glass_prepass: bool,   // LARP_AMD_GLASS_PREPASS=1
+    pub pack_copies: String,       // "auto" | "1" | "0" (LARP_PACK_COPIES, v1.3.0 #3169)
+    pub owned_slab: bool,          // default true; false => LARP_OWNED_SLAB=0 (v1.3.0 A/B VRAM test)
     pub fsr_auto_exposure: String, // "default" | "0"
     pub fsr_pre_exposure: String,  // "" or float
 }
@@ -240,6 +250,8 @@ impl Default for AmdOptions {
             even_pacing: false,
             defer_discards: false,
             amd_glass_prepass: false,
+            pack_copies: "auto".to_owned(),
+            owned_slab: true,
             fsr_auto_exposure: "default".to_owned(),
             fsr_pre_exposure: String::new(),
         }
@@ -256,6 +268,7 @@ pub struct BisectOptions {
     pub disable_byte_views: bool,// LARP_BYTE_VIEWS=0
     pub disable_shader_replace: bool, // LARP_SHADER_REPLACE=0
     pub disable_pipeline_blobs: bool, // LARP_PIPELINE_BLOBS=0
+    pub disable_skip_untouched_lists: bool, // LARP_OPT_SKIP_UNTOUCHED_LISTS=0 (v1.3.0 #3986)
     pub stacks_at_kill: bool,    // LARP_STACKS_AT_KILL=1
     pub disable_watchdog: bool,  // LARP_TITLE_WATCHDOG=0
     pub allow_no_rt: bool,       // LARP_ALLOW_NO_RT=1 (v1.2.4, bypasses exit 78 on DXR tier 0.0)
@@ -272,6 +285,7 @@ impl Default for BisectOptions {
             disable_byte_views: false,
             disable_shader_replace: false,
             disable_pipeline_blobs: false,
+            disable_skip_untouched_lists: false,
             stacks_at_kill: false,
             disable_watchdog: false,
             allow_no_rt: false,
@@ -583,6 +597,8 @@ pub struct ModItem {
     pub enabled: bool,
     pub size_bytes: u64,
     pub source_dir: String,
+    #[serde(default)]
+    pub delegated_to_host: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -737,6 +753,13 @@ mod tests {
         assert_eq!(cfg.env_options.map_mouse, "on");
         assert!(!cfg.env_options.no_tearing);
         assert_eq!(cfg.env_options.descriptor_stripes, "0");
+        assert_eq!(cfg.env_options.dlss_preset, "default");
+        assert!(!cfg.env_options.slfg_no_camera);
+        assert_eq!(cfg.env_options.host_float, "0");
+        assert!(cfg.env_options.dsp_reverb);
+        assert_eq!(cfg.amd_options.pack_copies, "auto");
+        assert!(cfg.amd_options.owned_slab);
+        assert!(!cfg.bisect_options.disable_skip_untouched_lists);
 
         let off_json = r#"{ "envOptions": { "mapMouse": false } }"#;
         let cfg_off: LauncherConfig = serde_json::from_str(off_json).unwrap();

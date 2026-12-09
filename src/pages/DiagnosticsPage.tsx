@@ -89,6 +89,7 @@ export function DiagnosticsPage({
         disableByteViews: false,
         disableShaderReplace: false,
         disablePipelineBlobs: false,
+        disableSkipUntouchedLists: false,
         stacksAtKill: false,
         disableWatchdog: false,
         allowNoRt: false,
@@ -346,6 +347,13 @@ export function DiagnosticsPage({
               hint="Recompila PSOs na memória sem ler blobs-* em disco."
               checked={config.bisectOptions.disablePipelineBlobs}
               onChange={(v) => setBisect("disablePipelineBlobs", v)}
+            />
+            <ToggleRow
+              label="Não Pular Command Lists Intocadas (v1.3.0)"
+              badge="LARP_OPT_SKIP_UNTOUCHED_LISTS=0"
+              hint="Bisect da otimização do caminho de submit (#3986)."
+              checked={config.bisectOptions.disableSkipUntouchedLists}
+              onChange={(v) => setBisect("disableSkipUntouchedLists", v)}
             />
             <ToggleRow
               label="Stacks no Watchdog Kill"

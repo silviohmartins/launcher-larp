@@ -335,7 +335,7 @@ pub fn sync_options_ini(
     doc.save(&path)
 }
 
-/// Official v1.2.4 Classic PC bindings (mirrors `docs/controls.example.ini`).
+/// Official v1.3.0 Classic PC bindings (mirrors `docs/controls.example.ini`, #3864).
 pub fn classic_pc_bindings() -> BTreeMap<String, String> {
     let mut m = BTreeMap::new();
     for (k, v) in [
@@ -374,14 +374,14 @@ pub fn classic_pc_bindings() -> BTreeMap<String, String> {
         ("headlights", "H"),
         ("left_stick_drag", "MOUSE4"),
         ("right_stick_drag", "R, MOUSE5"),
-        ("flight_throttle_up", "NUMADD"),
-        ("flight_throttle_down", "NUMSUBTRACT"),
-        ("flight_yaw_left", "Q, NUM7"),
-        ("flight_yaw_right", "E, NUM9"),
-        ("flight_pitch_down", "W, NUM8"),
-        ("flight_pitch_up", "S, NUM5"),
-        ("flight_roll_left", "A, NUM4"),
-        ("flight_roll_right", "D, NUM6"),
+        ("flight_throttle_up", "W, NUMADD"),
+        ("flight_throttle_down", "S, NUMSUBTRACT"),
+        ("flight_yaw_left", "A, NUM7"),
+        ("flight_yaw_right", "D, NUM9"),
+        ("flight_pitch_down", "NUM8, I"),
+        ("flight_pitch_up", "NUM5, K"),
+        ("flight_roll_left", "NUM4, J"),
+        ("flight_roll_right", "NUM6, L"),
         ("flight_fire", "SPACE, NUM0"),
         ("flight_gear", "G"),
     ] {
@@ -889,6 +889,19 @@ mod tests {
         assert!(amd_opt.contains("fsr_fg_version = 3.1"));
 
         let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn classic_pc_flight_bindings_match_v130() {
+        let b = classic_pc_bindings();
+        assert_eq!(b.get("flight_throttle_up").map(String::as_str), Some("W, NUMADD"));
+        assert_eq!(b.get("flight_throttle_down").map(String::as_str), Some("S, NUMSUBTRACT"));
+        assert_eq!(b.get("flight_yaw_left").map(String::as_str), Some("A, NUM7"));
+        assert_eq!(b.get("flight_yaw_right").map(String::as_str), Some("D, NUM9"));
+        assert_eq!(b.get("flight_pitch_down").map(String::as_str), Some("NUM8, I"));
+        assert_eq!(b.get("flight_pitch_up").map(String::as_str), Some("NUM5, K"));
+        assert_eq!(b.get("flight_roll_left").map(String::as_str), Some("NUM4, J"));
+        assert_eq!(b.get("flight_roll_right").map(String::as_str), Some("NUM6, L"));
     }
 }
 

@@ -79,6 +79,7 @@ export const en: Record<string, string> = {
   "dash.lastPlayed": "Last played",
 
   "health.larp_runtime": "LARP Runtime",
+  "health.upscaler_runtimes": "Upscaler / FG Runtimes",
   "health.game_dir": "Game Files",
   "health.ttdb_graphics": "Texture DB (ttdb_graphics)",
   "health.nv_heap": "NVIDIA Shader Heap (0x001ABC0F)",
@@ -159,7 +160,7 @@ export const en: Record<string, string> = {
   "updater.cacheImpact": "Shader Cache Impact",
 
   "diag.title": "Diagnostics, Live Logs & Bisect",
-  "diag.subtitle": "Monitor play.log live, bundle sanitized bug reports via larp zip-logs, and toggle GPU bisect flags.",
+  "diag.subtitle": "Monitor play.log live, bundle bug reports via larp zip-logs (includes BUILD.txt and cache\\pipelines\\ notes; review before sharing), and toggle GPU bisect flags.",
   "diag.zipLogs": "Create Log ZIP (zip-logs)",
   "diag.loadDiskLog": "Reload play.log from disk",
   "diag.clearView": "Clear view",

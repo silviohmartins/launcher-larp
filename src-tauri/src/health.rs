@@ -22,6 +22,19 @@ pub fn evaluate_health(cfg: &LauncherConfig, hw: &HardwareInfo) -> HealthReport 
             detail: larp_dir.display().to_string(),
             action: None,
         });
+
+        // 1b. v1.3.0 (#4191): UPDATE.zip alone does not include bin\dlss or bin\fsr.
+        let has_dlss = larp_dir.join("bin").join("dlss").is_dir();
+        let has_fsr = larp_dir.join("bin").join("fsr").is_dir();
+        if !has_dlss && !has_fsr {
+            items.push(HealthCheckItem {
+                id: "upscaler_runtimes".into(),
+                status: "warn".into(),
+                title_key: "health.upscaler_runtimes".into(),
+                detail: "Pastas bin\\dlss\\ e bin\\fsr\\ ausentes: DLSS, FSR e Frame Generation ficarão indisponíveis. Instale um pacote FULL.zip na aba Atualizações (UPDATE.zip não contém essas pastas).".into(),
+                action: Some("open_updater".into()),
+            });
+        }
     } else {
         ready = false;
         items.push(HealthCheckItem {
@@ -168,7 +181,7 @@ pub fn evaluate_health(cfg: &LauncherConfig, hw: &HardwareInfo) -> HealthReport 
                 id: "amd_channel".into(),
                 status: "warn".into(),
                 title_key: "health.amd_channel".into(),
-                detail: "GPU AMD detectada, mas o build atual é do canal NVIDIA. Troque para o canal AMD na aba Atualizações.".into(),
+                detail: "GPU AMD detectada, mas o build atual é do canal NVIDIA. Instale o pacote Windows AMD (v1.3.0+) na aba Atualizações.".into(),
                 action: Some("open_updater".into()),
             });
         }
@@ -246,7 +259,7 @@ pub fn evaluate_health(cfg: &LauncherConfig, hw: &HardwareInfo) -> HealthReport 
             id: "defender".into(),
             status: "info".into(),
             title_key: "health.defender".into(),
-            detail: "Opcional: excluir cache\\pipelines do Windows Defender agiliza a primeira compilação (~75.000 arquivos).".into(),
+            detail: "Opcional: excluir cache\\pipelines do Windows Defender agiliza a primeira compilação (~90.000–105.000 pipelines).".into(),
             action: Some("add_defender".into()),
         });
     }

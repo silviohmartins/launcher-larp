@@ -259,7 +259,7 @@ export function App() {
   const handleZipLogs = async () => {
     try {
       const zipPath = await api.createZipLogs();
-      notify("ok", `Logs empacotados (username removido): ${zipPath}`);
+      notify("ok", `Logs empacotados (revise antes de compartilhar): ${zipPath}`);
       if (zipPath.toLowerCase().endsWith(".zip")) {
         await api.openPath(zipPath, true);
       }

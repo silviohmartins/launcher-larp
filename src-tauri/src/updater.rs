@@ -54,6 +54,47 @@ fn parse_cache_impact(body: &str) -> String {
             return cap[1].to_ascii_uppercase();
         }
     }
+    // v1.3.0+ multi-line heading section:
+    // ### Shader cache impact
+    // - **Coming from `v1.3.0-rc.1`...: NONE.**
+    // - **Coming from `v1.2.x`: FULL, once.**
+    if let Ok(sec_re) = Regex::new(r"(?im)^#{1,4}\s*shader\s*(?:/\s*pipeline)?\s*cache\s*impact[^\r\n]*$") {
+        if let Some(m) = sec_re.find(body) {
+            let after = &body[m.end()..];
+            let section = if let Ok(next_h) = Regex::new(r"(?m)^#{1,4}\s+") {
+                if let Some(nm) = next_h.find(after) {
+                    &after[..nm.start()]
+                } else {
+                    after
+                }
+            } else {
+                after
+            };
+            if let Ok(tok_re) = Regex::new(r"(?i):\s*\*?\*?(NONE|PARTIAL|FULL)\b") {
+                let mut has_full = false;
+                let mut has_partial = false;
+                let mut has_none = false;
+                for cap in tok_re.captures_iter(section) {
+                    match cap[1].to_ascii_uppercase().as_str() {
+                        "FULL" => has_full = true,
+                        "PARTIAL" => has_partial = true,
+                        "NONE" => has_none = true,
+                        _ => {}
+                    }
+                }
+                // Prefer worst-case impact (e.g. stable v1.2.x -> v1.3.0 is FULL even if RC -> v1.3.0 is NONE).
+                if has_full {
+                    return "FULL".into();
+                }
+                if has_partial {
+                    return "PARTIAL".into();
+                }
+                if has_none {
+                    return "NONE".into();
+                }
+            }
+        }
+    }
     if let Ok(re) = Regex::new(r"(?i)cache:\s*\*?\*?(NONE|PARTIAL|FULL)") {
         if let Some(cap) = re.captures(body) {
             return cap[1].to_ascii_uppercase();
@@ -99,10 +140,24 @@ fn parse_asset_digest(digest: Option<&str>) -> Option<String> {
 
 fn parse_sha256_table(body: &str) -> HashMap<String, String> {
     let mut map = HashMap::new();
-    // Matches table rows like: | `larp-v1.2.0-windows-UPDATE.zip` | 16.65 MB | `CF42...` |
+    // 1. Markdown table rows: | `larp-v1.2.0-windows-UPDATE.zip` | 16.65 MB | `CF42...` |
     if let Ok(re) = Regex::new(r"`([^`]+\.zip)`[^\r\n]*?`([A-Fa-f0-9]{64})`") {
         for cap in re.captures_iter(body) {
             map.insert(cap[1].to_ascii_lowercase(), cap[2].to_ascii_uppercase());
+        }
+    }
+    // 2. v1.3.0+ fenced code block rows: larp-v1.3.0-windows-UPDATE.zip   19497E9D...
+    if let Ok(re) = Regex::new(r"(?m)^\s*([^\s`|]+\.zip)\s+([A-Fa-f0-9]{64})\s*$") {
+        for cap in re.captures_iter(body) {
+            map.entry(cap[1].to_ascii_lowercase())
+                .or_insert_with(|| cap[2].to_ascii_uppercase());
+        }
+    }
+    // 3. Standard sha256sum format: <64-hex>  *larp-v1.3.0-windows-UPDATE.zip
+    if let Ok(re) = Regex::new(r"(?m)^\s*([A-Fa-f0-9]{64})\s+\*?([^\s`|]+\.zip)\s*$") {
+        for cap in re.captures_iter(body) {
+            map.entry(cap[2].to_ascii_lowercase())
+                .or_insert_with(|| cap[1].to_ascii_uppercase());
         }
     }
     map
@@ -471,6 +526,40 @@ mod tests {
         assert_eq!(
             classify_asset("larp-v1.2.4-linux-linux-UPDATE.zip"),
             ("update".into(), "linux".into())
+        );
+
+        // v1.3.0 unified release: multi-line ### Shader cache impact + plain-text SHA-256 block
+        let v130_body = "\
+## LarpCity `v1.3.0`: NVIDIA, AMD and Linux
+
+### Shader cache impact
+- **Coming from `v1.3.0-rc.1`, `v1.3.0-amd-rc.1/rc.2` or `v1.3.0-linux-rc.1`: NONE.** No shader is translated again.
+- **Coming from `v1.2.x`: FULL, once.** The cache key format changed.
+
+### Checksums (SHA-256)
+```
+larp-v1.3.0-windows-FULL.zip                 4B8E5AA91FEB90FF199679624EFEF402DC9864D11773533FC7D075D734873BE7
+larp-v1.3.0-windows-UPDATE.zip               19497E9DE1002550FE7FAA16444A5367B49A94EA1D125D4DC5BB083CF5828841
+larp-v1.3.0-amd-windows-amd-UPDATE.zip       DB7E5873A7BE1DEEA8575E87B510D8714A0351322B7F2AA7475BC19E98AD0D38
+```
+";
+        assert_eq!(parse_cache_impact(v130_body), "FULL");
+        let v130_hashes = parse_sha256_table(v130_body);
+        assert_eq!(
+            v130_hashes.get("larp-v1.3.0-windows-update.zip").map(String::as_str),
+            Some("19497E9DE1002550FE7FAA16444A5367B49A94EA1D125D4DC5BB083CF5828841")
+        );
+        assert_eq!(
+            v130_hashes.get("larp-v1.3.0-amd-windows-amd-update.zip").map(String::as_str),
+            Some("DB7E5873A7BE1DEEA8575E87B510D8714A0351322B7F2AA7475BC19E98AD0D38")
+        );
+        assert_eq!(
+            classify_asset("larp-v1.3.0-amd-windows-amd-FULL.zip"),
+            ("full".into(), "amd".into())
+        );
+        assert_eq!(
+            classify_asset("larp-v1.3.0-windows-UPDATE.zip"),
+            ("update".into(), "nvidia".into())
         );
     }
 

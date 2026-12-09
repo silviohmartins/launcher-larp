@@ -46,6 +46,7 @@ export function UpdaterPage({
 }) {
   const { t } = useI18n();
   const [expandedTag, setExpandedTag] = useState<string | null>(null);
+  const [showPrereleases, setShowPrereleases] = useState(false);
 
   useEffect(() => {
     if (releases.length === 0) {
@@ -60,7 +61,16 @@ export function UpdaterPage({
   }, [config.updateChannel, hardware]);
 
   const matchingReleases = useMemo(() => {
-    return releases.filter((r) => r.assets.some((a) => a.channel === effectiveChannel));
+    const forChannel = releases.filter((r) => r.assets.some((a) => a.channel === effectiveChannel));
+    if (showPrereleases) return forChannel;
+    const stables = forChannel.filter((r) => !r.prerelease);
+    return stables.length > 0 ? stables : forChannel;
+  }, [releases, effectiveChannel, showPrereleases]);
+
+  const prereleaseCount = useMemo(() => {
+    return releases.filter(
+      (r) => r.prerelease && r.assets.some((a) => a.channel === effectiveChannel)
+    ).length;
   }, [releases, effectiveChannel]);
 
   const isInstalling =
@@ -116,8 +126,8 @@ export function UpdaterPage({
             {(
               [
                 ["auto", "Auto"],
-                ["nvidia", "NVIDIA (Stable)"],
-                ["amd", "AMD (Test)"],
+                ["nvidia", "NVIDIA"],
+                ["amd", "AMD"],
               ] as const
             ).map(([ch, label]) => (
               <button
@@ -134,12 +144,25 @@ export function UpdaterPage({
               </button>
             ))}
           </div>
-          <p className="mt-2.5 text-[11.5px] text-[#A396C6]">
-            Canal ativo agora:{" "}
-            <span className="font-mono font-semibold text-[#4CE4F2]">
-              {effectiveChannel === "amd" ? "Windows AMD Radeon" : "Windows NVIDIA"}
+          <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-[11.5px] text-[#A396C6]">
+            <span>
+              Canal ativo agora:{" "}
+              <span className="font-mono font-semibold text-[#4CE4F2]">
+                {effectiveChannel === "amd" ? "Windows AMD Radeon" : "Windows NVIDIA"}
+              </span>
             </span>
-          </p>
+            {prereleaseCount > 0 && (
+              <label className="inline-flex cursor-pointer items-center gap-1.5 font-mono text-[11px] text-[#CBC2E3]">
+                <input
+                  type="checkbox"
+                  checked={showPrereleases}
+                  onChange={(e) => setShowPrereleases(e.target.checked)}
+                  className="accent-[#E12D87]"
+                />
+                Mostrar RCs ({prereleaseCount})
+              </label>
+            )}
+          </div>
         </SectionCard>
       </div>
 
@@ -192,7 +215,12 @@ export function UpdaterPage({
           const fullAsset = rel.assets.find(
             (a) => a.channel === effectiveChannel && a.kind === "full"
           );
-          const normVer = (v: string) => v.trim().toLowerCase().replace(/^v/, "");
+          const normVer = (v: string) =>
+            v
+              .trim()
+              .toLowerCase()
+              .replace(/^v/, "")
+              .replace(/-(amd|nvidia|linux)$/, "");
           const isCurrent = Boolean(
             build.version &&
               build.channel === effectiveChannel &&
@@ -217,6 +245,7 @@ export function UpdaterPage({
                       {rel.name || rel.tagName}
                     </h3>
                     <StatusPill tone={idx === 0 ? "rose" : "neutral"}>{rel.tagName}</StatusPill>
+                    {rel.prerelease && <StatusPill tone="warn">Pre-release</StatusPill>}
                     {isCurrent && (
                       <StatusPill tone="ok">
                         <CheckCircle2 className="h-3 w-3" />
@@ -269,8 +298,9 @@ export function UpdaterPage({
               {rel.shaderCacheImpact === "FULL" && (
                 <div className="mt-3 flex items-center gap-2 rounded-lg border border-[#FFBE55]/35 bg-[#FFBE55]/10 px-3 py-2 text-xs text-[#FFD182]">
                   <AlertTriangle className="h-4 w-4 shrink-0 text-[#FFBE55]" />
-                  Shader Cache Impact: FULL — a primeira execução após atualizar recompilará os
-                  shaders (os saves permanecem seguros).
+                  Shader Cache Impact: FULL — a primeira execução após atualizar (ex.: vindo da
+                  v1.2.x) recompila os shaders uma vez (seus saves permanecem seguros; atualizações
+                  futuras usam cache com escopo).
                 </div>
               )}
 

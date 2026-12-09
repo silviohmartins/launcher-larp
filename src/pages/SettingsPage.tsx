@@ -397,6 +397,20 @@ export function SettingsPage({
                 ]}
               />
               <SelectField
+                label="Preset de Modelo DLSS (v1.3.0)"
+                badge="LARP_DLSS_PRESET"
+                value={draftCfg.envOptions.dlssPreset}
+                onChange={(v) => setE("dlssPreset", v)}
+                options={[
+                  { value: "default", label: "Padrão (Preset M — Transformer)" },
+                  { value: "M", label: "Preset M (Transformer mais recente)" },
+                  { value: "L", label: "Preset L (Transformer)" },
+                  { value: "K", label: "Preset K (Transformer)" },
+                  { value: "J", label: "Preset J (Transformer)" },
+                  { value: "0", label: "Padrão interno do NGX (0)" },
+                ]}
+              />
+              <SelectField
                 label="Backend DLSS FG"
                 badge="menu_style.ini"
                 value={draftNative.menuFgBackend}
@@ -515,6 +529,13 @@ export function SettingsPage({
                 onChange={(v) => setE("fgPaceMade", v)}
               />
               <ToggleRow
+                label="Streamline FG sem Câmera do Jogo (Comparação)"
+                badge="LARP_SLFG_NO_CAMERA=1"
+                hint="Apenas diagnóstico (#3838): restaura o comportamento antigo da v1.2.5–rc.1 (pode causar flicker no para-choque/rodas)."
+                checked={draftCfg.envOptions.slfgNoCamera}
+                onChange={(v) => setE("slfgNoCamera", v)}
+              />
+              <ToggleRow
                 label="Iniciar em Primeira Pessoa (F7)"
                 badge="settings.ini"
                 checked={draftNative.firstPerson === "on"}
@@ -590,7 +611,7 @@ export function SettingsPage({
 
             <SectionCard
               title="Correções de Sombra (settings.ini [untested])"
-              subtitle="Workaround oficial para sombras solares quadradas/pixeladas em GPUs NVIDIA acima de 1080p."
+              subtitle="Fallback manual (as sombras solares em escada no Windows NVIDIA foram corrigidas nativamente na v1.3.0, #2586)."
               action={
                 <button
                   type="button"
@@ -805,6 +826,19 @@ export function SettingsPage({
                   { value: "2", label: "Modo 2 (até 16.384 locks / 1 MiB)" },
                 ]}
               />
+              <SelectField
+                label="Fast-Paths Float NVIDIA (v1.3.0)"
+                badge="LARP_HOST_FLOAT"
+                hint="Opt-in apenas NVIDIA (isola o shader cache). Pode reduzir FPS em alguns sistemas; desative se a v1.3.0 ficar mais lenta."
+                value={draftCfg.envOptions.hostFloat}
+                onChange={(v) => setE("hostFloat", v)}
+                options={[
+                  { value: "0", label: "Desligado (0 — padrão)" },
+                  { value: "1", label: "Ativado completo (1 / 0b111)" },
+                  { value: "3", label: "FMax/FMin + legacy_mul (3)" },
+                  { value: "5", label: "FMax/FMin + med3 (5)" },
+                ]}
+              />
             </div>
 
             <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2">
@@ -856,6 +890,13 @@ export function SettingsPage({
                 hint="Previne estalos/cortes de áudio em sessões longas."
                 checked={draftCfg.envOptions.audioLock}
                 onChange={(v) => setE("audioLock", v)}
+              />
+              <ToggleRow
+                label="Reverb de Convolução DSP (Áudio CPU)"
+                badge="LARP_DSP_REVERB"
+                hint="Padrão ativado. Desativar (0) faz bypass do reverb CPU para testar stutter de áudio (altera o som)."
+                checked={draftCfg.envOptions.dspReverb}
+                onChange={(v) => setE("dspReverb", v)}
               />
               <ToggleRow
                 label="Texture-At Cache por Thread (v1.2.0)"
@@ -1142,7 +1183,7 @@ export function SettingsPage({
       {/* TAB: AMD RADEON */}
       {tab === "amd" && (
         <SectionCard
-          title="Switches Específicos AMD Radeon (canal v1.2.4-amd)"
+          title="Switches Específicos AMD Radeon (v1.3.0 AMD)"
           subtitle="Usados pelas builds Windows AMD (RX 6000 / 7000 / 9000). Em GPUs NVIDIA, deixe nos padrões."
         >
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -1207,6 +1248,18 @@ export function SettingsPage({
               ]}
             />
             <SelectField
+              label="Empacotar Cópias Pequenas em VRAM (v1.3.0)"
+              badge="LARP_PACK_COPIES"
+              hint="Economiza ~430 MB de VRAM em placas AMD < 10 GB empacotando 4 cópias por heap de 256 KiB (#3169)."
+              value={draftCfg.amdOptions.packCopies}
+              onChange={(v) => setAmd("packCopies", v)}
+              options={[
+                { value: "auto", label: "Automático (ativo em AMD < 10 GB)" },
+                { value: "1", label: "Forçar Ativado (1)" },
+                { value: "0", label: "Desligado (0 — committed buffers)" },
+              ]}
+            />
+            <SelectField
               label="FSR Auto Exposure Override"
               badge="LARP_FSR_AUTO_EXPOSURE"
               value={draftCfg.amdOptions.fsrAutoExposure}
@@ -1229,7 +1282,7 @@ export function SettingsPage({
             <ToggleRow
               label="AMD Radeon Anti-Lag 2"
               badge="settings.ini"
-              hint="Editável ao vivo no F10 na build v1.2.4-amd (desliga automaticamente com Frame Gen)."
+              hint="Editável ao vivo no F10 na build v1.3.0 AMD (desliga automaticamente com Frame Gen)."
               checked={
                 draftNative.antilag2 === "on" ||
                 (draftNative.antilag2 === "default" && draftCfg.amdOptions.antilag2)
@@ -1238,6 +1291,13 @@ export function SettingsPage({
                 setN("antilag2", v ? "on" : "off");
                 setAmd("antilag2", false);
               }}
+            />
+            <ToggleRow
+              label="Heaps Compartilhados de Cópias Próprias (v1.3.0)"
+              badge="LARP_OWNED_SLAB"
+              hint="Padrão ativado. Desative (0) para testar A/B se o uso de VRAM ainda crescer em sessões longas (8 GB)."
+              checked={draftCfg.amdOptions.ownedSlab}
+              onChange={(v) => setAmd("ownedSlab", v)}
             />
             <ToggleRow
               label="Compiler Guard (amdxc64 crash recovery)"

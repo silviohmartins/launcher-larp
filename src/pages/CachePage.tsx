@@ -225,7 +225,7 @@ export function CachePage({
 
         <SectionCard
           title="Exclusão no Windows Defender"
-          subtitle="Evita escaneamento em tempo real dos ~75.000 arquivos .blob durante a 1ª compilação."
+          subtitle="Evita escaneamento em tempo real dos ~90.000–105.000 arquivos de pipeline durante a 1ª compilação."
           className="lg:col-span-5"
         >
           <div className="space-y-3.5">
